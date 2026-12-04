@@ -28,6 +28,7 @@ Most stock-prediction models use only past prices and technical indicators. Beha
 data/raw/         downloaded source data
 data/processed/   merged, feature-engineered datasets
 notebooks/        analysis notebooks, in order
+src/              shared code: features, splits, metrics, significance tests
 results/          model metrics
 figures/          plots
 ```
@@ -45,3 +46,4 @@ On macOS, XGBoost also needs OpenMP: `brew install libomp`.
 ## Notebooks
 
 1. `01_Data_Collection.ipynb`: downloads S&P 500 prices and NYC weather, then saves them to `data/raw/`
+2. `02_Baselines.ipynb`: builds `data/processed/dataset.csv`, then scores the naive baselines and the price-only models (logistic/ridge, Random Forest, XGBoost) with yearly walk-forward. It tunes on 2020–2022 and scores 2023–2026 once, with block-bootstrap confidence intervals. Results go to `results/baseline_*.csv`.
