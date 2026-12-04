@@ -156,6 +156,37 @@ def block_bootstrap_ci(preds: pd.DataFrame, metric, block: int = 20, n_boot: int
     return metric(preds), np.quantile(vals, alpha / 2), np.quantile(vals, 1 - alpha / 2)
 
 
+def paired_block_bootstrap(preds_a: pd.DataFrame, preds_b: pd.DataFrame, metric, block: int = 20,
+                           n_boot: int = 2000, alpha: float = 0.05, seed: int = 0):
+    """CI for ``metric(a) - metric(b)``, resampling the same days for both models.
+
+    Pairing removes the day-to-day noise the two models share, so the interval is
+    much tighter than comparing two separate intervals.
+    """
+    assert preds_a.index.equals(preds_b.index)
+    rng = np.random.default_rng(seed)
+    n = len(preds_a)
+    n_blocks = int(np.ceil(n / block))
+    vals = np.empty(n_boot)
+    for b in range(n_boot):
+        starts = rng.integers(0, n - block + 1, n_blocks)
+        idx = (starts[:, None] + np.arange(block)).ravel()[:n]
+        vals[b] = metric(preds_a.iloc[idx]) - metric(preds_b.iloc[idx])
+    est = metric(preds_a) - metric(preds_b)
+    return est, np.quantile(vals, alpha / 2), np.quantile(vals, 1 - alpha / 2)
+
+
+def holm(pvalues) -> np.ndarray:
+    """Holm-Bonferroni adjusted p-values (controls the family-wise error rate)."""
+    p = np.asarray(pvalues, dtype=float)
+    order = np.argsort(p)
+    m = len(p)
+    adj = np.maximum.accumulate((m - np.arange(m)) * p[order])
+    out = np.empty(m)
+    out[order] = np.minimum(adj, 1.0)
+    return out
+
+
 def mcnemar_test(y_true, pred_a, pred_b) -> dict:
     """Exact McNemar test: do two classifiers differ in which days they get right?"""
     y_true, pred_a, pred_b = map(np.asarray, (y_true, pred_a, pred_b))

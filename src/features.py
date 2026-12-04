@@ -46,6 +46,11 @@ PRICE_FEATURES = [
 # Weather features use the same names in both setups; only the time window differs
 WEATHER_VARS = ['temp', 'rhum', 'wspd', 'pres', 'cldc', 'prcp']
 WEATHER_FEATURES = [f'w_{v}' for v in WEATHER_VARS]
+# Departures from normal for the time of year. Precipitation stays raw: it is mostly zero.
+ANOM_VARS = ['temp', 'rhum', 'wspd', 'pres', 'cldc']
+WEATHER_ANOM_FEATURES = [f'w_{v}_anom' for v in ANOM_VARS] + ['w_prcp']
+CLIMATOLOGY_YEARS = ('2005-01-01', '2019-12-31')  # training years only
+CLIMATOLOGY_HALF_WINDOW = 15                      # days either side of each day of year
 
 MORNING_HOURS = (6, 7, 8)  # local hours; the 08:xx observation is in before the 9:30 open
 
@@ -143,15 +148,38 @@ def _aggregate(hourly: pd.DataFrame, days) -> pd.DataFrame:
     return out.add_prefix('w_')
 
 
+def add_anomalies(daily: pd.DataFrame) -> pd.DataFrame:
+    """Add ``w_<var>_anom``: the value minus its normal for that day of year.
+
+    The normal is the training-years (2005-2019) mean for each day of year, smoothed
+    with a circular +/-15-day moving average. Only weather is used, never prices, and
+    a fixed training-years climatology is known before the validation and test years.
+    """
+    out = daily.copy()
+    doy = out.index.dayofyear
+    train = out.loc[CLIMATOLOGY_YEARS[0]:CLIMATOLOGY_YEARS[1]]
+    width = 2 * CLIMATOLOGY_HALF_WINDOW + 1
+    for v in ANOM_VARS:
+        by_doy = train[f'w_{v}'].groupby(train.index.dayofyear).mean().reindex(range(1, 367))
+        wrapped = pd.concat([by_doy.iloc[-CLIMATOLOGY_HALF_WINDOW:], by_doy, by_doy.iloc[:CLIMATOLOGY_HALF_WINDOW]])
+        normal = wrapped.rolling(width, center=True, min_periods=1).mean().iloc[
+            CLIMATOLOGY_HALF_WINDOW:-CLIMATOLOGY_HALF_WINDOW]
+        out[f'w_{v}_anom'] = out[f'w_{v}'] - normal.reindex(doy).to_numpy()
+    return out
+
+
 def morning_weather(hourly: pd.DataFrame) -> pd.DataFrame:
     """Weather observed 06:00-08:59 local time, indexed by that calendar day."""
     m = hourly[hourly.index.hour.isin(MORNING_HOURS)]
-    return _aggregate(m, m.index.date)
+    return add_anomalies(_aggregate(m, m.index.date))
 
 
 def prev_day_weather(hourly: pd.DataFrame) -> pd.DataFrame:
-    """Weather over the whole previous calendar day, indexed by the day it is used on."""
-    daily = _aggregate(hourly, hourly.index.date)
+    """Weather over the whole previous calendar day, indexed by the day it is used on.
+
+    Anomalies are computed on the weather day itself, before the one-day shift.
+    """
+    daily = add_anomalies(_aggregate(hourly, hourly.index.date))
     daily.index = daily.index + pd.Timedelta(days=1)
     return daily
 

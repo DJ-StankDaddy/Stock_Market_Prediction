@@ -48,3 +48,4 @@ On macOS, XGBoost also needs OpenMP: `brew install libomp`.
 
 1. `01_Data_Collection.ipynb`: downloads ^GSPC and SPY prices and NYC weather (daily and hourly), then saves them to `data/raw/`
 2. `02_Baselines.ipynb`: builds `data/processed/dataset_<setup>.csv` for both timing setups, then scores the naive baselines and the price-only models (logistic/ridge, Random Forest, XGBoost) with yearly walk-forward. It tunes on 2020–2022 and scores 2023–2026 once, with block-bootstrap confidence intervals. Results go to `results/baseline_<setup>_*.csv`.
+3. `03_Weather_Features.ipynb`: adds weather (raw values and anomalies from normal for the time of year) to the price-only models. It compares each one with the same algorithm without weather, paired on the same test days, using Holm-corrected McNemar and Diebold–Mariano tests. Results go to `results/weather_*.csv`.
