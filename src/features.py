@@ -1,8 +1,21 @@
-"""Build the modeling dataset: price features, aligned weather, and targets.
+"""Build the modeling datasets for the two timing setups.
 
-Timing convention: row t is a trading day. The targets describe the move from
-the close of t-1 to the close of t. Every price feature uses only data available
-at the close of t-1, so a model could be run after the previous close.
+Each row is a trading day t. Every feature is available at the moment the model
+would run live, and weather comes only from observed hourly data (no forecasts).
+
+``open_to_close`` (main setup): the model runs at the 9:30 ET open of day t.
+    Target: SPY log return from the open to the close of t.
+    Price features: SPY data up to the close of t-1, plus the overnight gap.
+    Weather: observations from 06:00 to 08:59 New York time on day t.
+
+``close_to_close`` (secondary setup): the model runs after the close of t-1.
+    Target: ^GSPC log return from the close of t-1 to the close of t.
+    Price features: ^GSPC data up to the close of t-1.
+    Weather: observations over the whole calendar day t-1. This is a calendar
+    day, not the previous trading day, so Monday sees Sunday.
+
+``^GSPC`` isn't used for open-to-close because its Yahoo open often equals the
+previous close (stale), especially in 2005-2007 and 2011-2013.
 """
 from pathlib import Path
 
@@ -12,6 +25,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / 'data' / 'raw'
 PROCESSED = ROOT / 'data' / 'processed'
+TZ = 'America/New_York'
 
 # Train: model fitting. Val: hyperparameter tuning only. Test: scored once at the end.
 SPLITS = {
@@ -23,18 +37,51 @@ SPLITS = {
 TARGET_RET = 'ret'
 TARGET_UP = 'up'
 
-# Columns dropped from the weather data: almost never recorded (see notebook 01)
-WEATHER_DROP = ['wpgt', 'tsun']
+PRICE_FEATURES = [
+    'ret_lag1', 'ret_lag2', 'ret_lag3', 'ret_lag4', 'ret_lag5',
+    'ret_5d', 'ret_20d', 'vol_5', 'vol_20',
+    'close_sma10', 'close_sma50', 'close_sma200',
+    'rsi_14', 'hl_range', 'oc_ret', 'volume_rel20',
+]
+# Weather features use the same names in both setups; only the time window differs
+WEATHER_VARS = ['temp', 'rhum', 'wspd', 'pres', 'cldc', 'prcp']
+WEATHER_FEATURES = [f'w_{v}' for v in WEATHER_VARS]
+
+MORNING_HOURS = (6, 7, 8)  # local hours; the 08:xx observation is in before the 9:30 open
+
+SETUPS = {
+    'open_to_close': {
+        'prices': 'spy_daily.csv',
+        'price_features': PRICE_FEATURES + ['gap'],
+        'weather': 'morning',
+        'description': 'SPY open(t) -> close(t); morning weather 06:00-08:59 ET on t',
+    },
+    'close_to_close': {
+        'prices': 'sp500_daily.csv',
+        'price_features': PRICE_FEATURES,
+        'weather': 'prev_day',
+        'description': '^GSPC close(t-1) -> close(t); weather over calendar day t-1',
+    },
+}
 
 
-def load_prices() -> pd.DataFrame:
-    return pd.read_csv(RAW / 'sp500_daily.csv', parse_dates=['date'], index_col='date').sort_index()
+# ---------------------------------------------------------------------------
+# Loading
+# ---------------------------------------------------------------------------
+def load_prices(filename: str) -> pd.DataFrame:
+    return pd.read_csv(RAW / filename, parse_dates=['date'], index_col='date').sort_index()
 
 
-def load_weather() -> pd.DataFrame:
-    return pd.read_csv(RAW / 'nyc_weather_daily.csv', parse_dates=['date'], index_col='date').sort_index()
+def load_hourly_weather() -> pd.DataFrame:
+    """Observed hourly weather, indexed by New York local time."""
+    h = pd.read_csv(RAW / 'nyc_weather_hourly.csv.gz', parse_dates=['time_utc'], index_col='time_utc')
+    h.index = h.index.tz_localize('UTC').tz_convert(TZ)
+    return h.sort_index()
 
 
+# ---------------------------------------------------------------------------
+# Prices
+# ---------------------------------------------------------------------------
 def _rsi(close: pd.Series, window: int = 14) -> pd.Series:
     """Wilder's RSI, 0-100."""
     delta = close.diff()
@@ -44,8 +91,14 @@ def _rsi(close: pd.Series, window: int = 14) -> pd.Series:
 
 
 def build_price_features(prices: pd.DataFrame) -> pd.DataFrame:
-    """Targets for day t plus price features known at the close of t-1."""
+    """Price features known at the close of t-1, the overnight gap, and both targets.
+
+    Columns ``ret_cc``/``ret_oc`` are the close-to-close and open-to-close log returns
+    of day t; ``gap`` is log(open_t / close_{t-1}), known at the open of t.
+    """
     close = prices['adj_close']
+    adj = prices['adj_close'] / prices['close']   # dividend/split factor, constant within a day
+    open_adj = prices['open'] * adj
     ret = np.log(close).diff()
 
     # Computed as of each day's close, then shifted one day so row t only sees t-1
@@ -61,50 +114,66 @@ def build_price_features(prices: pd.DataFrame) -> pd.DataFrame:
     asof['rsi_14'] = _rsi(close)
     asof['hl_range'] = np.log(prices['high'] / prices['low'])
     asof['oc_ret'] = np.log(prices['close'] / prices['open'])
-    # Yahoo reports volume 0 on 2023-05-24 (a data error): treat it as missing,
+    # Yahoo reports ^GSPC volume 0 on 2023-05-24 (a data error): treat it as missing,
     # and set that day's feature to 0, i.e. "average volume"
     volume = prices['volume'].replace(0, np.nan)
     vol_mean = volume.rolling(20, min_periods=15).mean()
     asof['volume_rel20'] = np.log(volume / vol_mean).where(volume.notna(), 0.0).where(vol_mean.notna())
 
     feats = asof.shift(1)
-    # ret_lag1 was ret.shift(0) before the shift, so it is now yesterday's return
-    feats[TARGET_RET] = ret
-    feats[TARGET_UP] = (ret > 0).astype(int)
+    feats['gap'] = np.log(open_adj / close.shift(1))
+    feats['ret_cc'] = ret
+    feats['ret_oc'] = np.log(prices['close'] / prices['open'])
     return feats
 
 
-PRICE_FEATURES = [
-    'ret_lag1', 'ret_lag2', 'ret_lag3', 'ret_lag4', 'ret_lag5',
-    'ret_5d', 'ret_20d', 'vol_5', 'vol_20',
-    'close_sma10', 'close_sma50', 'close_sma200',
-    'rsi_14', 'hl_range', 'oc_ret', 'volume_rel20',
-]
+# ---------------------------------------------------------------------------
+# Weather
+# ---------------------------------------------------------------------------
+def _aggregate(hourly: pd.DataFrame, days) -> pd.DataFrame:
+    """Daily weather from hourly rows: means, except precipitation, which is summed.
 
-
-def align_weather(weather: pd.DataFrame, trading_days: pd.DatetimeIndex) -> pd.DataFrame:
-    """Two versions of each weather variable for trading day t.
-
-    - ``w_<col>``: same calendar day (the sunshine-study setup, but a full-day
-      summary is not fully known at the open)
-    - ``w_<col>_prev``: previous calendar day, fully known before the open
-
-    Previous *calendar* day, not previous trading day, so Monday sees Sunday.
-    Gaps are left as NaN; imputation must be fit on training data only.
+    A day with no observation of a variable stays NaN, which also covers precipitation:
+    a missing reading isn't counted as zero.
     """
-    w = weather.drop(columns=WEATHER_DROP, errors='ignore')
-    full = w.reindex(pd.date_range(w.index.min(), w.index.max(), freq='D'))
-    same = full.reindex(trading_days).add_prefix('w_')
-    prev = full.shift(1).reindex(trading_days).add_prefix('w_').add_suffix('_prev')
-    return pd.concat([same, prev], axis=1)
+    g = hourly[WEATHER_VARS].groupby(days)
+    out = g.mean()
+    out['prcp'] = g['prcp'].sum(min_count=1)
+    out.index = pd.to_datetime(out.index)
+    return out.add_prefix('w_')
 
 
-def build_dataset() -> pd.DataFrame:
-    prices = load_prices()
-    data = build_price_features(prices)
-    data = data.join(align_weather(load_weather(), data.index))
+def morning_weather(hourly: pd.DataFrame) -> pd.DataFrame:
+    """Weather observed 06:00-08:59 local time, indexed by that calendar day."""
+    m = hourly[hourly.index.hour.isin(MORNING_HOURS)]
+    return _aggregate(m, m.index.date)
+
+
+def prev_day_weather(hourly: pd.DataFrame) -> pd.DataFrame:
+    """Weather over the whole previous calendar day, indexed by the day it is used on."""
+    daily = _aggregate(hourly, hourly.index.date)
+    daily.index = daily.index + pd.Timedelta(days=1)
+    return daily
+
+
+# ---------------------------------------------------------------------------
+# Datasets
+# ---------------------------------------------------------------------------
+def build_dataset(setup: str) -> pd.DataFrame:
+    cfg = SETUPS[setup]
+    feats = build_price_features(load_prices(cfg['prices']))
+    target = feats['ret_oc'] if setup == 'open_to_close' else feats['ret_cc']
+
+    data = feats[cfg['price_features']].copy()
+    data[TARGET_RET] = target
+    data[TARGET_UP] = (target > 0).astype(int)
+
+    hourly = load_hourly_weather()
+    weather = morning_weather(hourly) if cfg['weather'] == 'morning' else prev_day_weather(hourly)
+    data = data.join(weather.reindex(data.index))
+
     # Drop warm-up rows (200-day SMA) and any day without a target
-    return data.dropna(subset=PRICE_FEATURES + [TARGET_RET])
+    return data.dropna(subset=cfg['price_features'] + [TARGET_RET])
 
 
 def split(data: pd.DataFrame, name: str) -> pd.DataFrame:
