@@ -5,3 +5,12 @@ __pycache__/
 *.pyc
 data/raw/financial_news.csv
 data/raw/financial_news_filtered.csv
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
