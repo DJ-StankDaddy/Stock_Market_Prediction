@@ -1,0 +1,23 @@
+\begin{tabular}{lcccc}
+\toprule
+Model & Balanced acc. [95\% CI] & ROC-AUC [95\% CI] & MCC & McNemar $p$ \\
+\midrule
+\multicolumn{5}{l}{\textit{Open-to-close (SPY)}} \\
+\quad Always up & 0.500 {\footnotesize[0.500, 0.500]} & 0.500 {\footnotesize[0.500, 0.500]} & 0.000 & 1.000 \\
+\quad Persistence & 0.502 {\footnotesize[0.469, 0.529]} & 0.497 {\footnotesize[0.460, 0.527]} & 0.004 & 0.109 \\
+\quad Mean reversion & 0.499 {\footnotesize[0.472, 0.533]} & 0.503 {\footnotesize[0.473, 0.540]} & $-$0.002 & 0.057 \\
+\quad Gap continuation & 0.482 {\footnotesize[0.450, 0.511]} & 0.483 {\footnotesize[0.449, 0.516]} & $-$0.036 & 0.013 \\
+\quad Gap reversal & 0.518 {\footnotesize[0.489, 0.550]} & 0.517 {\footnotesize[0.484, 0.551]} & 0.036 & 0.239 \\
+\quad Logistic & 0.494 {\footnotesize[0.482, 0.506]} & 0.491 {\footnotesize[0.458, 0.523]} & $-$0.035 & 0.185 \\
+\quad Random Forest & 0.509 {\footnotesize[0.498, 0.522]} & 0.507 {\footnotesize[0.477, 0.542]} & 0.042 & 0.576 \\
+\quad XGBoost & 0.507 {\footnotesize[0.491, 0.525]} & 0.511 {\footnotesize[0.478, 0.546]} & 0.025 & 1.000 \\
+\addlinespace
+\multicolumn{5}{l}{\textit{Close-to-close (\textasciicircum GSPC)}} \\
+\quad Always up & 0.500 {\footnotesize[0.500, 0.500]} & 0.500 {\footnotesize[0.500, 0.500]} & 0.000 & 1.000 \\
+\quad Persistence & 0.496 {\footnotesize[0.468, 0.523]} & 0.503 {\footnotesize[0.474, 0.534]} & $-$0.007 & 0.025 \\
+\quad Mean reversion & 0.504 {\footnotesize[0.477, 0.532]} & 0.497 {\footnotesize[0.466, 0.526]} & 0.007 & 0.031 \\
+\quad Logistic & 0.506 {\footnotesize[0.500, 0.512]} & 0.496 {\footnotesize[0.465, 0.527]} & 0.069 & 0.125 \\
+\quad Random Forest & 0.479 {\footnotesize[0.459, 0.500]} & 0.496 {\footnotesize[0.465, 0.531]} & $-$0.071 & 0.003 \\
+\quad XGBoost & 0.508 {\footnotesize[0.485, 0.536]} & 0.501 {\footnotesize[0.471, 0.533]} & 0.018 & 0.325 \\
+\bottomrule
+\end{tabular}

@@ -1,0 +1,21 @@
+\begin{tabular}{lccccc}
+\toprule
+Model & RMSE (\%) & MAE (\%) & $R^2_{\text{oos}}$ (\%) [95\% CI] & Dir.\ acc. & DM $p$ \\
+\midrule
+\multicolumn{6}{l}{\textit{Open-to-close (SPY)}} \\
+\quad Zero & 0.804 & 0.534 & $-$0.0 {\footnotesize[$-$0.2, +0.1]} & 0.459 & 0.663 \\
+\quad Train mean & 0.804 & 0.533 & 0.0 (reference) & 0.541 & -- \\
+\quad Yesterday & 1.203 & 0.765 & $-$123.9 {\footnotesize[$-$163.9, $-$83.7]} & 0.506 & $<$0.001 \\
+\quad Ridge & 0.811 & 0.538 & $-$1.6 {\footnotesize[$-$3.2, +0.0]} & 0.499 & 0.045 \\
+\quad Random Forest & 0.804 & 0.536 & $-$0.1 {\footnotesize[$-$2.4, +2.2]} & 0.499 & 0.970 \\
+\quad XGBoost & 0.801 & 0.532 & +0.7 {\footnotesize[$-$0.7, +2.1]} & 0.534 & 0.487 \\
+\addlinespace
+\multicolumn{6}{l}{\textit{Close-to-close (\textasciicircum GSPC)}} \\
+\quad Zero & 0.954 & 0.667 & $-$0.3 {\footnotesize[$-$0.8, +0.0]} & 0.450 & 0.113 \\
+\quad Train mean & 0.953 & 0.664 & 0.0 (reference) & 0.550 & -- \\
+\quad Yesterday & 1.379 & 0.973 & $-$109.4 {\footnotesize[$-$126.4, $-$88.2]} & 0.502 & $<$0.001 \\
+\quad Ridge & 0.952 & 0.672 & +0.1 {\footnotesize[$-$2.4, +2.0]} & 0.484 & 0.961 \\
+\quad Random Forest & 0.947 & 0.669 & +1.1 {\footnotesize[$-$1.1, +2.6]} & 0.497 & 0.534 \\
+\quad XGBoost & 0.947 & 0.666 & +1.1 {\footnotesize[$-$0.6, +2.7]} & 0.545 & 0.501 \\
+\bottomrule
+\end{tabular}

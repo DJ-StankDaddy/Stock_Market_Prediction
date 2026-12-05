@@ -1,0 +1,262 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[numbers]{natbib}
+\usepackage[colorlinks=true, linkcolor=blue!50!black, citecolor=blue!50!black, urlcolor=blue!50!black]{hyperref}
+
+\graphicspath{{../figures/}}
+\setlist{itemsep=2pt, topsep=4pt}
+
+\title{Does New York Weather Predict the Stock Market?\\[4pt]
+\large Daily S\&P 500 Direction and Return with Price and Weather Features}
+\author{Francisco D.~E.\\[2pt]
+\small Machine Learning, Purdue University Northwest, Fall 2026}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Behavioral finance studies have linked sunny weather in exchange cities to slightly higher stock returns. We test whether that link is strong enough to improve machine learning forecasts of the S\&P 500. Using 2005--2026 data, we predict the daily direction and return of the index in two timing setups that use only information available when a live model would run. The main setup predicts SPY's open-to-close return with morning weather from New York's airports. The secondary setup predicts the \textasciicircum GSPC close-to-close return with the previous day's weather. Logistic and ridge regression, Random Forest and XGBoost are trained on price features alone, then on price plus weather. They are evaluated on held-out test years (2023--2026) with yearly walk-forward refitting, block-bootstrap intervals and Holm-corrected paired tests. No price-only model beats naive baselines reliably: every balanced accuracy is within about two points of 0.5. Adding weather improves none of the 24 pre-specified comparisons under our success criterion. The cloud-cover correlation has the sign reported in the literature ($-0.02$ on the training years), but it is too small to measure or exploit at a daily horizon.
+\end{abstract}
+
+\section{Introduction}
+
+Forecasting daily stock-market moves is hard: prices react quickly to news, and most predictable patterns disappear once they are known. Most forecasting models therefore use only past prices and technical indicators. Behavioral finance suggests another source of signal, investor mood. \citet{saunders1993} found that the New York Stock Exchange did better on sunny days than on cloudy ones, and \citet{hirshleifer2003} confirmed a negative relationship between cloud cover in the exchange city and daily returns across 26 international stock exchanges.
+
+Those studies ask whether weather and returns are \emph{correlated}. This project asks a harder, practical question: \emph{does adding weather to a machine learning model improve its out-of-sample forecasts?} Even small, reliable gains would matter to investors and risk managers. A clear negative result is also useful, because it tests whether ``alternative data'' such as weather carries usable signal or only noise.
+
+We predict two targets for the S\&P 500 each trading day:
+\begin{itemize}
+  \item \textbf{Direction} (classification): will the index go up or down?
+  \item \textbf{Return} (regression): by how much?
+\end{itemize}
+For each learned model, we compare a version trained on price features only with the same algorithm trained on price plus New York City weather, on the same test days.
+
+\section{Data}
+
+\paragraph{Prices.} Daily open, high, low, close and volume for the S\&P 500 index (\textasciicircum GSPC) and the SPDR S\&P 500 ETF (SPY) come from Yahoo Finance via \texttt{yfinance}, for 2005 to 2 December 2026. Yahoo's \textasciicircum GSPC opening price is unreliable: it equals the previous close on 96\% of days in 2005 and about 30\% of days in 2012--2013. Even when it doesn't, the index open is partly stale, because stocks that haven't traded yet count at the previous day's price. SPY's open is an actual traded price at 9:30~ET, so SPY is used for all intraday quantities.
+
+\paragraph{Weather.} Weather observations come from Meteostat, which redistributes NOAA and national weather service data. The Central Park station has observations for only about half of trading days, so we use LaGuardia Airport as the main station and fill its gaps from JFK and Newark. Hourly observations are used rather than daily summaries, because a daily summary is not known until the day is over. Meteostat fills recent days with forecast values, which are removed so the data contains observations only. The variables are temperature (\textdegree C), relative humidity (\%), wind speed (km/h), sea-level pressure (hPa), cloud cover (oktas, 0--8) and precipitation (mm). Sunshine duration, the variable closest to \citet{saunders1993}, is almost never recorded and is not used. After combining the stations, all six variables are missing on only 0--2\% of days.
+
+\paragraph{Samples.} The first months of 2005 are dropped to warm up the 200-day moving average. Each setup's modeling dataset has 5,314 trading days from 18 October 2005 to 2 December 2026, split by date as shown in Table~\ref{tab:splits}.
+
+\begin{table}[H]
+\centering
+\caption{Chronological data split. Hyperparameters are chosen on validation only; the test years are scored once.}
+\label{tab:splits}
+\begin{tabular}{lccl}
+\toprule
+Split & Years & Trading days & Use \\
+\midrule
+Train & 2005--2019 & 3,575 & Model fitting; weather climatology \\
+Validation & 2020--2022 & 756 & Hyperparameter tuning \\
+Test & 2023--2026 & 983 & Final evaluation, scored once \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:raw} shows the raw series.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{raw_data_overview.png}
+\caption{Raw data: S\&P 500 level and New York City weather, 2005--2026.}
+\label{fig:raw}
+\end{figure}
+
+\section{Methodology}
+
+\subsection{Timing setups}
+
+A forecasting model can use only information available when it runs. Using the day's weather summary to predict that day's close-to-close return, as in a naive merge of daily files, would leak future information: the afternoon weather is not known in the morning, and the previous close has already happened. We therefore define two setups (Table~\ref{tab:setups}).
+
+\begin{table}[H]
+\centering
+\caption{The two timing setups. Every feature is known at the moment the model runs.}
+\label{tab:setups}
+\begin{tabular}{lll}
+\toprule
+ & \textbf{Open-to-close} (main) & \textbf{Close-to-close} (secondary) \\
+\midrule
+Model runs & 9:30~ET open of day $t$ & after the close of day $t-1$ \\
+Target & SPY log return, open$\to$close of $t$ & \textasciicircum GSPC log return, close$_{t-1}\to$close$_t$ \\
+Price features & SPY to close of $t-1$, plus overnight gap & \textasciicircum GSPC to close of $t-1$ \\
+Weather & 06:00--08:59~ET on day $t$ & whole calendar day $t-1$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Open-to-close is the main setup. The mood hypothesis concerns the weather traders experience on the trading day, and morning observations are available before the open.
+
+\subsection{Features}
+
+\paragraph{Price features (16, plus 1 intraday).} Log returns lagged 1--5 days; 5- and 20-day cumulative returns; 5- and 20-day return volatility; the close relative to its 10-, 50- and 200-day moving averages; the 14-day RSI \citep{wilder1978}; the previous day's high--low range and open-to-close return; and volume relative to its 20-day mean. All are computed as of the close of $t-1$. The open-to-close setup also uses the overnight gap, $\log(\text{open}_t/\text{close}_{t-1})$, which is known at 9:30.
+
+\paragraph{Weather features.} Two feature sets are tested:
+\begin{itemize}
+  \item \textbf{Anomalies} (primary): each variable's departure from normal for that day of year. Normal is a climatology built from the training years only (2005--2019), smoothed over $\pm15$ days. Precipitation stays raw because it is mostly zero. Raw temperature and humidity mostly track the season, so a model could pick up calendar effects and credit them to weather. Anomalies remove that, following the deseasonalized cloud cover of \citet{hirshleifer2003}.
+  \item \textbf{Raw values} (secondary): the six variables as measured.
+\end{itemize}
+Hourly values are averaged over the setup's window, except precipitation, which is summed.
+
+\subsection{Models}
+
+\begin{itemize}
+  \item \textbf{Naive baselines:} always ``up''; persistence (yesterday's direction); mean reversion (the opposite); a zero return; the training-mean return; yesterday's return. The intraday setup adds two gap rules: the day continues the direction of the overnight gap, or reverses it.
+  \item \textbf{Linear:} logistic regression ($C \in \{0.001, 0.01, 0.1, 1\}$) for direction and ridge regression ($\alpha \in \{1, 10, 100, 1000\}$) for returns, with features standardized.
+  \item \textbf{Random Forest} \citep{breiman2001}: 300 trees, $\sqrt{p}$ features per split, depth $\in \{3, 5, 8\}$, minimum leaf size $\in \{20, 50\}$.
+  \item \textbf{XGBoost} \citep{chen2016}: depth $\in \{2, 3\}$, $\{100, 300\}$ trees, learning rate $\in \{0.02, 0.05\}$, row and column subsampling of 0.8.
+\end{itemize}
+Each learned model is a scikit-learn pipeline whose median imputer and scaler are fit on training rows only at every refit. Classifiers are tuned by validation ROC-AUC, which does not depend on the 0.5 cut-off, and regressors by validation RMSE. Each feature set is tuned separately.
+
+\subsection{Evaluation}
+
+\paragraph{Walk-forward.} On the test years, each model is refit on 1 January on all earlier data (an expanding window) and predicts that year. Hyperparameters are frozen from validation.
+
+\paragraph{Metrics.} More than half of all days are up days (54.1\% open-to-close and 55.0\% close-to-close on the test years), so plain accuracy and F1 reward predicting ``up'' every day. Direction is therefore scored mainly by \textbf{balanced accuracy} (0.5 for any constant prediction), the Matthews correlation coefficient (MCC) and ROC-AUC. Returns are scored by RMSE, MAE and \textbf{out-of-sample $R^2$} against the training-mean forecast, $R^2_{\text{oos}} = 1 - \sum (r_t - \hat r_t)^2 / \sum (r_t - \bar r_{\text{train}})^2$. Directional accuracy of the return forecasts is also reported.
+
+\paragraph{Uncertainty and tests.} Confidence intervals come from a moving-block bootstrap \citep{kunsch1989} with 20-day blocks, which preserves volatility clustering. Paired comparisons on the same days use McNemar's test \citep{mcnemar1947} for direction and the Diebold--Mariano test \citep{diebold1995} for squared return errors.
+
+\paragraph{Pre-specified success criterion.} The weather test was written down before any weather model was scored on the test years. Each setup and feature set has six comparisons (3 models $\times$ 2 tasks), so $p$-values are Holm-corrected \citep{holm1979}. Weather ``helps'' only if \emph{both} of the following hold:
+\begin{enumerate}
+  \item The Holm-adjusted $p$ against the same algorithm without weather is below 0.05, and the bootstrap interval for the gain excludes zero.
+  \item The weather model beats the naive reference outright: its balanced-accuracy interval lies above 0.5, or its $R^2_{\text{oos}}$ interval lies above 0.
+\end{enumerate}
+The second condition matters because the price-only models have almost no skill. Beating them alone could just mean repairing a weak model.
+
+\section{Results}
+
+\subsection{Price-only baselines}
+
+Tables~\ref{tab:base-dir} and~\ref{tab:base-ret} and Figure~\ref{fig:base} show the test-year results without weather.
+
+\begin{table}[H]
+\centering
+\caption{Direction, test years 2023--2026 (983 days). Intervals are 95\% block bootstrap. McNemar $p$ compares each model with ``always up''.}
+\label{tab:base-dir}
+\small
+\input{tables/baseline_direction.tex}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Daily returns, test years 2023--2026. $R^2_{\text{oos}}$ is relative to the training-mean forecast; DM $p$ is the Diebold--Mariano test against the training mean.}
+\label{tab:base-ret}
+\small
+\input{tables/baseline_return.tex}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{baseline_test_balanced_accuracy.png}
+\caption{Balanced accuracy of the price-only models and naive baselines on the test years, with 95\% block-bootstrap intervals. The dashed line is a coin flip.}
+\label{fig:base}
+\end{figure}
+
+\textbf{No price-only model shows reliable skill.} In both setups, every balanced accuracy is within about two points of 0.5. In the main setup, every interval includes 0.5. The best model there, Random Forest at 0.509, is only 0.5 percentage points more accurate than ``always up'' ($p = 0.58$). In the close-to-close setup, Random Forest is significantly \emph{worse} than ``always up'' ($p = 0.003$). For returns, no model beats the training mean: the best $R^2_{\text{oos}}$ is about $+1\%$, with intervals that include zero. Ridge regression is significantly worse than the training mean in the open-to-close setup ($p = 0.045$).
+
+Validation results were also misleading. The ``gap continuation'' rule had the best validation AUC (0.544) and beat a coin flip in 8 of 13 development years. On the test years, it is significantly worse than ``always up'' ($p = 0.013$).
+
+There is also less to predict intraday. Most of the S\&P 500's average return comes overnight: on the test years, the mean open-to-close return is 2.2 basis points, against 6.7 basis points close-to-close.
+
+\subsection{Adding weather}
+
+\paragraph{The classic correlation test.} Table~\ref{tab:corr} shows the correlation between each weather variable and the same-day target. The cloud-cover anomaly has the sign reported in the literature on the training years ($-0.020$ in both setups), but every interval includes zero. On the test years, it is $-0.027$ open-to-close and $+0.021$ close-to-close. Of all 36 cells, one interval excludes zero (wind, close-to-close, training years), about what chance would give ($36 \times 5\% \approx 1.8$).
+
+\begin{table}[H]
+\centering
+\caption{Correlation between weather and the same-day return, with 95\% block-bootstrap intervals. All variables except precipitation are anomalies from the seasonal normal.}
+\label{tab:corr}
+\small
+\input{tables/correlations.tex}
+\end{table}
+
+\paragraph{Weather models vs.\ price-only models.} Table~\ref{tab:weather} and Figure~\ref{fig:weather} show all 24 paired comparisons. \textbf{None meets the success criterion.}
+
+\begin{table}[H]
+\centering
+\caption{Each model with weather against the same algorithm without weather, paired on the same 983 test days. BA is balanced accuracy. $\Delta > 0$ means weather helped. Holm $p$ comes from McNemar (direction) or Diebold--Mariano (returns), corrected within each block of six.}
+\label{tab:weather}
+\small
+\resizebox{\linewidth}{!}{\input{tables/weather_comparison.tex}}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{weather_vs_price_only.png}
+\caption{Change from adding weather, test years 2023--2026, with 95\% paired block-bootstrap intervals. Top: balanced accuracy. Bottom: out-of-sample $R^2$.}
+\label{fig:weather}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Primary test (open-to-close, morning anomalies): no effect.} Weather slightly \emph{lowers} balanced accuracy for all three classifiers ($-0.3$ to $-1.0$ points; Holm $p \geq 0.54$). Random Forest gains $+0.5$ points of $R^2_{\text{oos}}$ for returns (unadjusted $p = 0.057$, Holm $p = 0.34$), but even with weather it does not beat the training mean.
+  \item \textbf{Open-to-close, raw weather.} No comparison survives the Holm correction. The raw-weather Random Forest is the only weather model whose balanced-accuracy interval lies above 0.5 (0.518 [0.504, 0.533]). Its gain over the price-only version (+0.9 points) is not significant, and raw temperature is about 80\% seasonal, so part of it may be a calendar effect.
+  \item \textbf{Close-to-close, raw weather, Random Forest direction.} This is the only gain that survives Holm (+2.2 points, $p = 0.016$), but it is not skill. The price-only Random Forest was significantly worse than ``always up'' (0.479). With weather it predicts ``up'' on 94\% of days instead of 90\%, which brings it back to 0.501. Its ROC-AUC does not improve, and it still does not beat ``always up''. Corrected across all 24 comparisons, its $p$ would be about 0.06.
+  \item \textbf{Development years (2010--2022).} With weather, balanced accuracy changes by less than 0.01 for every model.
+\end{itemize}
+
+\section{Discussion}
+
+The weather effect reported in the literature is real in sign but tiny, a correlation of about 0.02. Our test period has 983 days, so the paired tests can detect differences of roughly 1--2 points of balanced accuracy. That is much larger than anything an effect of this size could produce. The right conclusion is therefore \emph{no usable predictive value at a daily horizon}, not proof that weather has no effect on investor mood.
+
+The price-only results matter just as much. Lagged returns, momentum, volatility and standard technical indicators do not beat ``always up'' or the training-mean return on the 2023--2026 test years. This agrees with the weak-form efficient-market view for a heavily traded index. Strategies that looked good in validation, such as the gap-continuation rule, failed out of sample. This shows why the chronological split, the once-only test set and the paired significance tests are necessary.
+
+\paragraph{Limitations.}
+\begin{itemize}
+  \item \textbf{One city, one index.} Many S\&P 500 trades are now placed by algorithms and by investors far from New York, which may dilute any local mood effect compared with the 1980s--1990s samples of earlier studies.
+  \item \textbf{Weather proxies.} Airport stations stand in for Manhattan, and sunshine duration was unavailable.
+  \item \textbf{Statistical power.} Four test years are too few to detect a correlation of 0.02.
+  \item \textbf{Daily horizon only.} Effects at intraday or weekly horizons, or on smaller, more locally traded stocks, are not tested.
+\end{itemize}
+
+\paragraph{Future work.} The planned extension replaces weather with social-media sentiment: daily scores from financial forums and posts (Reddit, X) computed with a pretrained NLP model, evaluated with the same setups, models and pre-specified tests. Sentiment is more directly tied to trading decisions than weather and may carry a larger signal.
+
+\section{Conclusion}
+
+Using a leakage-free design, chronological splits and pre-specified paired tests, we find that New York City weather does not improve daily S\&P 500 direction or return forecasts on 2023--2026 data. Price-only models also show no reliable skill over naive baselines. The direction of the cloud-cover effect matches earlier studies, but its size is far too small to exploit at a daily horizon.
+
+\paragraph{Reproducibility.} All code, data and results are in the project repository. Notebooks \texttt{01\_Data\_Collection}, \texttt{02\_Baselines} and \texttt{03\_Weather\_Features} reproduce every number. The tables in this report are generated from \texttt{results/} by \texttt{report/make\_tables.py}.
+
+\begin{thebibliography}{9}
+
+\bibitem[Breiman(2001)]{breiman2001}
+L.~Breiman. Random forests. \emph{Machine Learning}, 45(1):5--32, 2001.
+
+\bibitem[Chen and Guestrin(2016)]{chen2016}
+T.~Chen and C.~Guestrin. XGBoost: A scalable tree boosting system. In \emph{Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining}, pages 785--794, 2016.
+
+\bibitem[Diebold and Mariano(1995)]{diebold1995}
+F.~X. Diebold and R.~S. Mariano. Comparing predictive accuracy. \emph{Journal of Business \& Economic Statistics}, 13(3):253--263, 1995.
+
+\bibitem[Hirshleifer and Shumway(2003)]{hirshleifer2003}
+D.~Hirshleifer and T.~Shumway. Good day sunshine: Stock returns and the weather. \emph{The Journal of Finance}, 58(3):1009--1032, 2003.
+
+\bibitem[Holm(1979)]{holm1979}
+S.~Holm. A simple sequentially rejective multiple test procedure. \emph{Scandinavian Journal of Statistics}, 6(2):65--70, 1979.
+
+\bibitem[K{\"u}nsch(1989)]{kunsch1989}
+H.~R. K{\"u}nsch. The jackknife and the bootstrap for general stationary observations. \emph{The Annals of Statistics}, 17(3):1217--1241, 1989.
+
+\bibitem[McNemar(1947)]{mcnemar1947}
+Q.~McNemar. Note on the sampling error of the difference between correlated proportions or percentages. \emph{Psychometrika}, 12(2):153--157, 1947.
+
+\bibitem[Saunders(1993)]{saunders1993}
+E.~M. Saunders. Stock prices and Wall Street weather. \emph{The American Economic Review}, 83(5):1337--1345, 1993.
+
+\bibitem[Wilder(1978)]{wilder1978}
+J.~W. Wilder. \emph{New Concepts in Technical Trading Systems}. Trend Research, 1978.
+
+\end{thebibliography}
+
+\end{document}
