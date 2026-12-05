@@ -3,3 +3,5 @@ __pycache__/
 .ipynb_checkpoints/
 .DS_Store
 *.pyc
+data/raw/financial_news.csv
+data/raw/financial_news_filtered.csv
