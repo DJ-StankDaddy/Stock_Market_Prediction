@@ -1,0 +1,8 @@
+# Only for scripts/score_news_sentiment.py (FinBERT). Use a separate environment:
+# on Intel Macs torch stops at 2.2.2, which needs NumPy 1.x.
+torch>=2.2
+transformers>=4.40,<4.46
+numpy<2
+pandas>=2.2,<3
+pyarrow<20
+datasets>=2.19,<4
