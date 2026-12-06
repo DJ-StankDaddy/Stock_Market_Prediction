@@ -1,0 +1,43 @@
+model,params,accuracy,balanced_accuracy,mcc,f1_up,pct_pred_up,roc_auc,task,rmse,mae,r2_oos,directional_accuracy
+Always up,{},0.528,0.5,0.0,0.6910994764397905,1.0,0.5,direction,,,,
+Persistence,{},0.548,0.5468027734976888,0.09356650902274663,0.5703422053231939,0.524,0.527542372881356,direction,,,,
+Mean reversion,{},0.452,0.45319722650231126,-0.09356650902274663,0.4541832669322709,0.476,0.47245762711864403,direction,,,,
+Logistic,{'logisticregression__C': 0.001},0.528,0.5,0.0,0.6910994764397905,1.0,0.5491140215716486,direction,,,,
+Logistic,{'logisticregression__C': 0.01},0.528,0.5,0.0,0.6910994764397905,1.0,0.5410246533127889,direction,,,,
+Logistic,{'logisticregression__C': 0.1},0.516,0.4904340010272214,-0.04656858068921754,0.6738544474393531,0.956,0.5331920903954803,direction,,,,
+Logistic,{'logisticregression__C': 1.0},0.556,0.5341551104262968,0.10987005580438201,0.6873239436619718,0.892,0.5274139702105803,direction,,,,
+Random Forest,"{'randomforestclassifier__max_depth': 3, 'randomforestclassifier__min_samples_leaf': 20}",0.516,0.4926810477657935,-0.02634386482131812,0.6648199445983379,0.916,0.5040446841294298,direction,,,,
+Random Forest,"{'randomforestclassifier__max_depth': 3, 'randomforestclassifier__min_samples_leaf': 50}",0.548,0.522085259373395,0.11836701427398627,0.6970509383378016,0.964,0.5102080123266564,direction,,,,
+Random Forest,"{'randomforestclassifier__max_depth': 5, 'randomforestclassifier__min_samples_leaf': 20}",0.52,0.4987159732922445,-0.00394511851457042,0.6590909090909091,0.88,0.508602978941962,direction,,,,
+Random Forest,"{'randomforestclassifier__max_depth': 5, 'randomforestclassifier__min_samples_leaf': 50}",0.548,0.522085259373395,0.11836701427398627,0.6970509383378016,0.964,0.5101438109912686,direction,,,,
+Random Forest,"{'randomforestclassifier__max_depth': 8, 'randomforestclassifier__min_samples_leaf': 20}",0.516,0.4944786851566513,-0.017214933201229417,0.6572237960339944,0.884,0.5121340523882897,direction,,,,
+Random Forest,"{'randomforestclassifier__max_depth': 8, 'randomforestclassifier__min_samples_leaf': 50}",0.548,0.522085259373395,0.11836701427398627,0.6970509383378016,0.964,0.5101438109912686,direction,,,,
+XGBoost,"{'xgbclassifier__learning_rate': 0.02, 'xgbclassifier__max_depth': 2, 'xgbclassifier__n_estimators': 100}",0.512,0.4911402157164869,-0.026477554878466515,0.6514285714285715,0.872,0.503723677452491,direction,,,,
+XGBoost,"{'xgbclassifier__learning_rate': 0.02, 'xgbclassifier__max_depth': 2, 'xgbclassifier__n_estimators': 300}",0.516,0.4989727786337956,-0.0025836039528976257,0.6366366366366366,0.804,0.5001926040061633,direction,,,,
+XGBoost,"{'xgbclassifier__learning_rate': 0.02, 'xgbclassifier__max_depth': 3, 'xgbclassifier__n_estimators': 100}",0.512,0.49203903441191577,-0.02263943449488997,0.6473988439306358,0.856,0.49287365177195686,direction,,,,
+XGBoost,"{'xgbclassifier__learning_rate': 0.02, 'xgbclassifier__max_depth': 3, 'xgbclassifier__n_estimators': 300}",0.496,0.4804827940421161,-0.046739141553575954,0.6134969325153374,0.776,0.48805855161787365,direction,,,,
+XGBoost,"{'xgbclassifier__learning_rate': 0.05, 'xgbclassifier__max_depth': 2, 'xgbclassifier__n_estimators': 100}",0.516,0.4989727786337956,-0.0025836039528976257,0.6366366366366366,0.804,0.49878017462763224,direction,,,,
+XGBoost,"{'xgbclassifier__learning_rate': 0.05, 'xgbclassifier__max_depth': 2, 'xgbclassifier__n_estimators': 300}",0.492,0.47849255264509505,-0.04895581567288315,0.5993690851735016,0.74,0.4883795582948125,direction,,,,
+XGBoost,"{'xgbclassifier__learning_rate': 0.05, 'xgbclassifier__max_depth': 3, 'xgbclassifier__n_estimators': 100}",0.516,0.5016692347200822,0.0038804273309799605,0.6230529595015576,0.756,0.488251155624037,direction,,,,
+XGBoost,"{'xgbclassifier__learning_rate': 0.05, 'xgbclassifier__max_depth': 3, 'xgbclassifier__n_estimators': 300}",0.52,0.5072547508988187,0.016277598031100658,0.6178343949044586,0.728,0.4744478685156651,direction,,,,
+Zero,{},,,,,,,return,0.008036499004369832,0.005910378125270828,-0.003603220585455702,0.472
+Train mean,{},,,,,,,return,0.008022059375226818,0.005903189978970044,0.0,0.528
+Yesterday,{},,,,,,,return,0.011169895742237477,0.008782749877967764,-0.9387709102442863,0.548
+Ridge,{'ridge__alpha': 1},,,,,,,return,0.008044208677452685,0.0060688615694265025,-0.0055297221940722174,0.548
+Ridge,{'ridge__alpha': 10},,,,,,,return,0.00801706416764888,0.006018833086759955,0.00124498015449237,0.548
+Ridge,{'ridge__alpha': 100},,,,,,,return,0.007987961639930275,0.005906207671786071,0.008482926279341774,0.54
+Ridge,{'ridge__alpha': 1000},,,,,,,return,0.007993473584286467,0.005901956581692625,0.007114098345433972,0.532
+Random Forest,"{'randomforestregressor__max_depth': 3, 'randomforestregressor__min_samples_leaf': 20}",,,,,,,return,0.008019656301668369,0.005881294390615803,0.0005990266378956832,0.548
+Random Forest,"{'randomforestregressor__max_depth': 3, 'randomforestregressor__min_samples_leaf': 50}",,,,,,,return,0.007993297502469387,0.005892739644148007,0.007157840837678231,0.548
+Random Forest,"{'randomforestregressor__max_depth': 5, 'randomforestregressor__min_samples_leaf': 20}",,,,,,,return,0.008026766041922135,0.005888767544714446,-0.0011737752645020194,0.516
+Random Forest,"{'randomforestregressor__max_depth': 5, 'randomforestregressor__min_samples_leaf': 50}",,,,,,,return,0.007991697327636427,0.005892167173354642,0.007555314349206199,0.544
+Random Forest,"{'randomforestregressor__max_depth': 8, 'randomforestregressor__min_samples_leaf': 20}",,,,,,,return,0.008026285420571457,0.005900876526518033,-0.0010538836210765012,0.516
+Random Forest,"{'randomforestregressor__max_depth': 8, 'randomforestregressor__min_samples_leaf': 50}",,,,,,,return,0.007991697327636427,0.005892167173354642,0.007555314349206199,0.544
+XGBoost,"{'xgbregressor__learning_rate': 0.02, 'xgbregressor__max_depth': 2, 'xgbregressor__n_estimators': 100}",,,,,,,return,0.008041410021658436,0.005916969870723211,-0.004830177424731907,0.524
+XGBoost,"{'xgbregressor__learning_rate': 0.02, 'xgbregressor__max_depth': 2, 'xgbregressor__n_estimators': 300}",,,,,,,return,0.00810985302353597,0.005966419055809208,-0.022007829233136267,0.496
+XGBoost,"{'xgbregressor__learning_rate': 0.02, 'xgbregressor__max_depth': 3, 'xgbregressor__n_estimators': 100}",,,,,,,return,0.00804643355662695,0.0059213834791529895,-0.006086020920102131,0.512
+XGBoost,"{'xgbregressor__learning_rate': 0.02, 'xgbregressor__max_depth': 3, 'xgbregressor__n_estimators': 300}",,,,,,,return,0.008145752686247752,0.005999859955763615,-0.031076043656647512,0.52
+XGBoost,"{'xgbregressor__learning_rate': 0.05, 'xgbregressor__max_depth': 2, 'xgbregressor__n_estimators': 100}",,,,,,,return,0.008067915150802915,0.0059591527222396965,-0.011465094945143584,0.504
+XGBoost,"{'xgbregressor__learning_rate': 0.05, 'xgbregressor__max_depth': 2, 'xgbregressor__n_estimators': 300}",,,,,,,return,0.00830974457985098,0.006226193654227476,-0.07300959528340956,0.552
+XGBoost,"{'xgbregressor__learning_rate': 0.05, 'xgbregressor__max_depth': 3, 'xgbregressor__n_estimators': 100}",,,,,,,return,0.008139162972430608,0.005964359509877138,-0.029408488054896598,0.52
+XGBoost,"{'xgbregressor__learning_rate': 0.05, 'xgbregressor__max_depth': 3, 'xgbregressor__n_estimators': 300}",,,,,,,return,0.00839565693180707,0.006309210886385867,-0.0953114397477468,0.5

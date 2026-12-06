@@ -1,0 +1,13 @@
+,task,model,price-only,with sentiment,metric,Δ [95% CI],Δ AUC [95% CI],test,stat,p,beats naive?,p (Holm),beats price-only?,helps?
+open_to_close,direction,Logistic,0.5,0.5,balanced accuracy,"+0.0000 [+0.0000, +0.0000]","-0.0022 [-0.0112, +0.0092]",McNemar,,1.0,False,1.0,False,no
+open_to_close,direction,Random Forest,0.49746151326564036,0.5140026203734032,balanced accuracy,"+0.0165 [-0.0243, +0.0679]","-0.0178 [-0.0422, +0.0196]",McNemar,,0.37708558747544885,False,1.0,False,no
+open_to_close,direction,XGBoost,0.48624303963314774,0.4733868326236489,balanced accuracy,"-0.0129 [-0.0585, +0.0625]","+0.0052 [-0.0436, +0.0782]",McNemar,,0.755228657504631,False,1.0,False,no
+open_to_close,return,Ridge,-0.012985328434888865,-0.01260149433055835,R² oos,"+0.0004 [-0.0011, +0.0018]",,Diebold–Mariano,-0.499514760546884,0.6179005904963761,False,1.0,False,no
+open_to_close,return,Random Forest,-0.010084856143512289,-0.006940756659925107,R² oos,"+0.0031 [-0.0035, +0.0090]",,Diebold–Mariano,-0.989245236272891,0.32359644262439907,False,1.0,False,no
+open_to_close,return,XGBoost,-0.004821362436231658,-0.006378446339292854,R² oos,"-0.0016 [-0.0045, +0.0021]",,Diebold–Mariano,0.6269546389321227,0.5313190165163922,False,1.0,False,no
+close_to_close,direction,Logistic,0.5,0.5,balanced accuracy,"+0.0000 [+0.0000, +0.0000]","-0.0173 [-0.0387, +0.0049]",McNemar,,1.0,False,1.0,False,no
+close_to_close,direction,Random Forest,0.5055946291560103,0.4849744245524297,balanced accuracy,"-0.0206 [-0.0546, +0.0213]","-0.0485 [-0.0909, -0.0083]",McNemar,,0.7492586247608418,False,1.0,False,no
+close_to_close,direction,XGBoost,0.49216751918158563,0.4731457800511509,balanced accuracy,"-0.0190 [-0.0714, +0.0301]","-0.0401 [-0.0746, +0.0040]",McNemar,,0.14961278438568115,False,0.7480639219284058,False,no
+close_to_close,return,Ridge,-0.019953792856275188,-0.0012211715739391948,R² oos,"+0.0187 [-0.0030, +0.0408]",,Diebold–Mariano,-1.6145267894563018,0.10780232480351368,False,0.646813948821082,False,no
+close_to_close,return,Random Forest,-0.016210267478863782,-0.014268522913543746,R² oos,"+0.0019 [-0.0170, +0.0140]",,Diebold–Mariano,-0.2767485932911759,0.7822249844006649,False,1.0,False,no
+close_to_close,return,XGBoost,-0.0017010427009929163,-0.0006816610837616643,R² oos,"+0.0010 [-0.0071, +0.0087]",,Diebold–Mariano,-0.33575312528628865,0.7373671554943775,False,1.0,False,no

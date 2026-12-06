@@ -1,0 +1,7 @@
+,,n days,Spearman r,95% CI
+open_to_close,same calendar day (leaks),822,0.15125767423036476,"[+0.080, +0.233]"
+open_to_close,before the model runs (used here),825,-0.0023426739068680277,"[-0.061, +0.067]"
+open_to_close,previous day,821,0.06609836255403351,"[-0.002, +0.134]"
+close_to_close,same calendar day (leaks),822,0.380300318128493,"[+0.315, +0.457]"
+close_to_close,before the model runs (used here),824,-0.0313460216481368,"[-0.090, +0.024]"
+close_to_close,previous day,821,-0.0230139408447082,"[-0.080, +0.036]"
