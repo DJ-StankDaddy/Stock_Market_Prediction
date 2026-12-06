@@ -19,14 +19,30 @@
 \graphicspath{{../figures/}}
 \setlist{itemsep=2pt, topsep=4pt}
 
-\title{Do Weather and News Sentiment Predict the Stock Market?\\[4pt]
-\large Daily S\&P 500 Direction and Return with Price, Weather and News-Sentiment Features}
-\author{Francisco D.~E. \and Blake T.~Newell\\[2pt]
-\small ECE 54810 Machine Learning, Purdue University Northwest, Fall 2026}
-\date{December 2026}
+\hypersetup{pdftitle={Do Weather and News Sentiment Predict the Stock Market?},
+            pdfauthor={Francisco D. E. and Blake T. Newell}}
 
 \begin{document}
-\maketitle
+
+\begin{titlepage}
+\centering
+\vspace*{0.22\textheight}
+{\LARGE\bfseries Do Weather and News Sentiment\\[4pt] Predict the Stock Market?\par}
+\vspace{14pt}
+{\large Daily S\&P 500 Direction and Return with Price,\\[2pt] Weather and News-Sentiment Features\par}
+\vspace{0.08\textheight}
+{\large Francisco D.~E.\par}
+\vspace{6pt}
+{\large Blake T.~Newell\par}
+\vspace{0.08\textheight}
+{ECE 54810 Machine Learning\par}
+\vspace{4pt}
+{Final Project Report\par}
+\vspace{4pt}
+{Purdue University Northwest\par}
+\vfill
+{December 2026\par}
+\end{titlepage}
 
 \begin{abstract}
 Behavioral finance studies have linked sunny weather in exchange cities to slightly higher stock returns. We test whether that link is strong enough to improve machine learning forecasts of the S\&P 500. Using 2005--2026 data, we predict the daily direction and return of the index in two timing setups that use only information available when a live model would run. The main setup predicts SPY's open-to-close return with morning weather from New York's airports. The secondary setup predicts the \textasciicircum GSPC close-to-close return with the previous day's weather. Logistic and ridge regression, Random Forest and XGBoost are trained on price features alone, then on price plus weather. They are evaluated on held-out test years (2023--2026) with yearly walk-forward refitting, block-bootstrap intervals and Holm-corrected paired tests. No price-only model beats naive baselines reliably: every balanced accuracy is within about two points of 0.5. Adding weather improves none of the 24 pre-specified comparisons under our success criterion. The cloud-cover correlation has the sign reported in the literature ($-0.02$ on the training years), but it is too small to measure or exploit at a daily horizon. As an extension, we score 89,125 Bloomberg news headlines with FinBERT and add their sentiment to the same models, on 2010--2013, the period the news covers. Pairing a day's headlines with that day's return gives a rank correlation of $+0.38$, but only because the headlines report the move. Using only news published before the model runs, the correlation falls to $-0.03$, and sentiment improves none of 12 comparisons on the 2013 test year.
