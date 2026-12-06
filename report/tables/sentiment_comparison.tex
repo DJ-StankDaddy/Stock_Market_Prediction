@@ -1,0 +1,21 @@
+\begin{tabular}{lllcccc}
+\toprule
+Task & Model & Metric & Price only & + Sentiment & $\Delta$ [95\% CI] & Holm $p$ \\
+\midrule
+\multicolumn{7}{l}{\textit{Open-to-close (SPY), primary}} \\
+\quad Dir. & Logistic & BA & 0.5000 & 0.5000 & +0.0000 {\footnotesize[+0.0000, +0.0000]} & 1.000 \\
+\quad Dir. & Random Forest & BA & 0.4975 & 0.5140 & +0.0165 {\footnotesize[$-$0.0243, +0.0679]} & 1.000 \\
+\quad Dir. & XGBoost & BA & 0.4862 & 0.4734 & $-$0.0129 {\footnotesize[$-$0.0585, +0.0625]} & 1.000 \\
+\quad Ret. & Ridge & $R^2_{\text{oos}}$ & $-$0.0130 & $-$0.0126 & +0.0004 {\footnotesize[$-$0.0011, +0.0018]} & 1.000 \\
+\quad Ret. & Random Forest & $R^2_{\text{oos}}$ & $-$0.0101 & $-$0.0069 & +0.0031 {\footnotesize[$-$0.0035, +0.0090]} & 1.000 \\
+\quad Ret. & XGBoost & $R^2_{\text{oos}}$ & $-$0.0048 & $-$0.0064 & $-$0.0016 {\footnotesize[$-$0.0045, +0.0021]} & 1.000 \\
+\addlinespace
+\multicolumn{7}{l}{\textit{Close-to-close (\textasciicircum GSPC)}} \\
+\quad Dir. & Logistic & BA & 0.5000 & 0.5000 & +0.0000 {\footnotesize[+0.0000, +0.0000]} & 1.000 \\
+\quad Dir. & Random Forest & BA & 0.5056 & 0.4850 & $-$0.0206 {\footnotesize[$-$0.0546, +0.0213]} & 1.000 \\
+\quad Dir. & XGBoost & BA & 0.4922 & 0.4731 & $-$0.0190 {\footnotesize[$-$0.0714, +0.0301]} & 0.748 \\
+\quad Ret. & Ridge & $R^2_{\text{oos}}$ & $-$0.0200 & $-$0.0012 & +0.0187 {\footnotesize[$-$0.0030, +0.0408]} & 0.647 \\
+\quad Ret. & Random Forest & $R^2_{\text{oos}}$ & $-$0.0162 & $-$0.0143 & +0.0019 {\footnotesize[$-$0.0170, +0.0140]} & 1.000 \\
+\quad Ret. & XGBoost & $R^2_{\text{oos}}$ & $-$0.0017 & $-$0.0007 & +0.0010 {\footnotesize[$-$0.0071, +0.0087]} & 1.000 \\
+\bottomrule
+\end{tabular}

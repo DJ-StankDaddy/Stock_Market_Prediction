@@ -106,4 +106,39 @@ for key, name in SETUPS.items():
     r'Variable & Train (2005--2019) & Validation (2020--2022) & Test (2023--2026) \\',
     r'\midrule', *rows[:-1], r'\bottomrule', r'\end{tabular}']))
 
+# Table 5: sentiment timing check (the same-day leak)
+t = pd.read_csv(RES / 'sentiment_timing_correlations.csv', index_col=[0, 1])
+timing = {'same calendar day (leaks)': 'Same calendar day (leaks)',
+          'before the model runs (used here)': 'Before the model runs (used here)',
+          'previous day': 'Previous day'}
+rows = []
+for label, name in timing.items():
+    cells = []
+    for key in SETUPS:
+        r = t.loc[(key, label)]
+        cells.append(ci(f"{float(r['Spearman r']):+.3f} {r['95% CI']}"))
+    rows.append(f"{name} & {' & '.join(cells)} \\\\")
+(OUT / 'sentiment_timing.tex').write_text('\n'.join([
+    r'\begin{tabular}{lcc}', r'\toprule',
+    r'News used & Open-to-close & Close-to-close \\',
+    r'\midrule', *rows, r'\bottomrule', r'\end{tabular}']))
+
+# Table 6: sentiment vs. price-only, 12 paired comparisons on 2013
+w = pd.read_csv(RES / 'sentiment_vs_price_only.csv', index_col=0)
+rows = []
+for key, name in SETUPS.items():
+    d = w.loc[[key]]
+    label = name + (', primary' if key == 'open_to_close' else '')
+    rows.append(rf'\multicolumn{{7}}{{l}}{{\textit{{{label}}}}} \\')
+    for _, r in d.iterrows():
+        task = 'Dir.' if r.task == 'direction' else 'Ret.'
+        metric = 'BA' if r.task == 'direction' else r'$R^2_{\text{oos}}$'
+        rows.append(f"\\quad {task} & {r.model} & {metric} & {num(r['price-only'], '{:.4f}')} "
+                    f"& {num(r['with sentiment'], '{:.4f}')} & {ci(r['Δ [95% CI]'])} & {p(r['p (Holm)'])} \\\\")
+    rows.append(r'\addlinespace')
+(OUT / 'sentiment_comparison.tex').write_text('\n'.join([
+    r'\begin{tabular}{lllcccc}', r'\toprule',
+    r'Task & Model & Metric & Price only & + Sentiment & $\Delta$ [95\% CI] & Holm $p$ \\',
+    r'\midrule', *rows[:-1], r'\bottomrule', r'\end{tabular}']))
+
 print('wrote', sorted(x.name for x in OUT.glob('*.tex')))

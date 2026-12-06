@@ -6,6 +6,8 @@
 \usepackage{lmodern}
 \usepackage{amsmath}
 \usepackage{booktabs}
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \usepackage{graphicx}
 \usepackage{caption}
 \usepackage{float}
@@ -17,22 +19,22 @@
 \graphicspath{{../figures/}}
 \setlist{itemsep=2pt, topsep=4pt}
 
-\title{Does New York Weather Predict the Stock Market?\\[4pt]
-\large Daily S\&P 500 Direction and Return with Price and Weather Features}
-\author{Francisco D.~E.\\[2pt]
-\small Machine Learning, Purdue University Northwest, Fall 2026}
+\title{Do Weather and News Sentiment Predict the Stock Market?\\[4pt]
+\large Daily S\&P 500 Direction and Return with Price, Weather and News-Sentiment Features}
+\author{Francisco D.~E. \and Blake T.~Newell\\[2pt]
+\small ECE 54810 Machine Learning, Purdue University Northwest, Fall 2026}
 \date{December 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Behavioral finance studies have linked sunny weather in exchange cities to slightly higher stock returns. We test whether that link is strong enough to improve machine learning forecasts of the S\&P 500. Using 2005--2026 data, we predict the daily direction and return of the index in two timing setups that use only information available when a live model would run. The main setup predicts SPY's open-to-close return with morning weather from New York's airports. The secondary setup predicts the \textasciicircum GSPC close-to-close return with the previous day's weather. Logistic and ridge regression, Random Forest and XGBoost are trained on price features alone, then on price plus weather. They are evaluated on held-out test years (2023--2026) with yearly walk-forward refitting, block-bootstrap intervals and Holm-corrected paired tests. No price-only model beats naive baselines reliably: every balanced accuracy is within about two points of 0.5. Adding weather improves none of the 24 pre-specified comparisons under our success criterion. The cloud-cover correlation has the sign reported in the literature ($-0.02$ on the training years), but it is too small to measure or exploit at a daily horizon.
+Behavioral finance studies have linked sunny weather in exchange cities to slightly higher stock returns. We test whether that link is strong enough to improve machine learning forecasts of the S\&P 500. Using 2005--2026 data, we predict the daily direction and return of the index in two timing setups that use only information available when a live model would run. The main setup predicts SPY's open-to-close return with morning weather from New York's airports. The secondary setup predicts the \textasciicircum GSPC close-to-close return with the previous day's weather. Logistic and ridge regression, Random Forest and XGBoost are trained on price features alone, then on price plus weather. They are evaluated on held-out test years (2023--2026) with yearly walk-forward refitting, block-bootstrap intervals and Holm-corrected paired tests. No price-only model beats naive baselines reliably: every balanced accuracy is within about two points of 0.5. Adding weather improves none of the 24 pre-specified comparisons under our success criterion. The cloud-cover correlation has the sign reported in the literature ($-0.02$ on the training years), but it is too small to measure or exploit at a daily horizon. As an extension, we score 89,125 Bloomberg news headlines with FinBERT and add their sentiment to the same models, on 2010--2013, the period the news covers. Pairing a day's headlines with that day's return gives a rank correlation of $+0.38$, but only because the headlines report the move. Using only news published before the model runs, the correlation falls to $-0.03$, and sentiment improves none of 12 comparisons on the 2013 test year.
 \end{abstract}
 
-\section{Introduction}
+\section{Problem and Approach}
 
-Forecasting daily stock-market moves is hard: prices react quickly to news, and most predictable patterns disappear once they are known. Most forecasting models therefore use only past prices and technical indicators. Behavioral finance suggests another source of signal, investor mood. \citet{saunders1993} found that the New York Stock Exchange did better on sunny days than on cloudy ones, and \citet{hirshleifer2003} confirmed a negative relationship between cloud cover in the exchange city and daily returns across 26 international stock exchanges.
+Forecasting daily stock-market moves is hard: prices react quickly to news, and most predictable patterns disappear once they are known. Most forecasting models therefore use only past prices and technical indicators. Behavioral finance suggests another source of signal, investor mood. \citet{saunders1993} found that the New York Stock Exchange did better on sunny days than on cloudy ones, and \citet{hirshleifer2003} confirmed a negative relationship between cloud cover in the exchange city and daily returns across 26 international stock exchanges. News is a more direct channel: \citet{tetlock2007} found that pessimistic financial news predicts small next-day declines in the Dow Jones index that later reverse.
 
 Those studies ask whether weather and returns are \emph{correlated}. This project asks a harder, practical question: \emph{does adding weather to a machine learning model improve its out-of-sample forecasts?} Even small, reliable gains would matter to investors and risk managers. A clear negative result is also useful, because it tests whether ``alternative data'' such as weather carries usable signal or only noise.
 
@@ -41,13 +43,56 @@ We predict two targets for the S\&P 500 each trading day:
   \item \textbf{Direction} (classification): will the index go up or down?
   \item \textbf{Return} (regression): by how much?
 \end{itemize}
-For each learned model, we compare a version trained on price features only with the same algorithm trained on price plus New York City weather, on the same test days.
+As in our approved proposal, the approach is a controlled comparison. For each learned model (logistic and ridge regression, Random Forest and XGBoost), we compare a version trained on price features only with the same algorithm trained on price plus an external signal, on the same test days and against naive baselines. The first external signal is New York City weather. The proposal's extension, investor sentiment, is tested second, using FinBERT \citep{araci2019} scores of financial news headlines.
+
+\section{Changes from the Proposal}
+
+The problem, the targets, the model families and the with/without comparison are the ones we proposed. Table~\ref{tab:changes} lists what changed and why. Most changes fix a source of look-ahead bias or a misleading metric that we found while building the data.
+
+\begin{table}[H]
+\centering
+\caption{Changes from the approved proposal.}
+\label{tab:changes}
+\small
+\begin{tabular}{L{0.22\linewidth}L{0.33\linewidth}L{0.37\linewidth}}
+\toprule
+Proposal & Final project & Reason \\
+\midrule
+Daily weather summaries merged with daily close-to-close returns by date & Two timing setups (Section~\ref{sec:timing}); hourly weather from before the model runs; SPY added for the open-to-close target & A daily weather summary is not known until the day is over, so the same-day merge leaks future information. The \textasciicircum GSPC open price is often stale, so the intraday target uses SPY. \\
+\addlinespace
+Weather as downloaded & Forecast values removed & Meteostat fills recent days with model forecasts, which are not observations. \\
+\addlinespace
+Accuracy, F1 and directional accuracy; RMSE and MAE & Balanced accuracy, MCC, ROC-AUC and out-of-sample $R^2$ added, with bootstrap intervals and paired tests & 54--55\% of days are up days, so accuracy and F1 reward predicting ``up'' every day. The proposed metrics are still reported. \\
+\addlinespace
+Train on older data, test on newer data & Fixed train/validation/test years plus yearly walk-forward refitting & Keeps the test years untouched until the end and matches how a model would be retrained in practice. \\
+\addlinespace
+Sentiment from Reddit and X posts & FinBERT sentiment of Bloomberg news headlines, 2010--2013, with its own train/validation/test years & A large historical archive of Reddit or X posts was not freely available to us, while a public archive of financial news headlines was. That archive ends in November 2013, so it cannot use the 2020--2026 validation and test years. \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Data}
 
-\paragraph{Prices.} Daily open, high, low, close and volume for the S\&P 500 index (\textasciicircum GSPC) and the SPDR S\&P 500 ETF (SPY) come from Yahoo Finance via \texttt{yfinance}, for 2005 to 2 December 2026. Yahoo's \textasciicircum GSPC opening price is unreliable: it equals the previous close on 96\% of days in 2005 and about 30\% of days in 2012--2013. Even when it doesn't, the index open is partly stale, because stocks that haven't traded yet count at the previous day's price. SPY's open is an actual traded price at 9:30~ET, so SPY is used for all intraday quantities.
+\paragraph{Prices.} Daily open, high, low, close and volume for the S\&P 500 index (\textasciicircum GSPC) and the SPDR S\&P 500 ETF (SPY) come from Yahoo Finance via \texttt{yfinance} \citep{yfinance}, for 2005 to 2 December 2026. Yahoo's \textasciicircum GSPC opening price is unreliable: it equals the previous close on 96\% of days in 2005 and about 30\% of days in 2012--2013. Even when it doesn't, the index open is partly stale, because stocks that haven't traded yet count at the previous day's price. SPY's open is an actual traded price at 9:30~ET, so SPY is used for all intraday quantities.
 
-\paragraph{Weather.} Weather observations come from Meteostat, which redistributes NOAA and national weather service data. The Central Park station has observations for only about half of trading days, so we use LaGuardia Airport as the main station and fill its gaps from JFK and Newark. Hourly observations are used rather than daily summaries, because a daily summary is not known until the day is over. Meteostat fills recent days with forecast values, which are removed so the data contains observations only. The variables are temperature (\textdegree C), relative humidity (\%), wind speed (km/h), sea-level pressure (hPa), cloud cover (oktas, 0--8) and precipitation (mm). Sunshine duration, the variable closest to \citet{saunders1993}, is almost never recorded and is not used. After combining the stations, all six variables are missing on only 0--2\% of days.
+\paragraph{Weather.} Weather observations come from Meteostat \citep{meteostat}, which redistributes NOAA and national weather service data. The Central Park station has observations for only about half of trading days, so we use LaGuardia Airport as the main station and fill its gaps from JFK and Newark. Hourly observations are used rather than daily summaries, because a daily summary is not known until the day is over. Meteostat fills recent days with forecast values, which are removed so the data contains observations only. The variables are temperature (\textdegree C), relative humidity (\%), wind speed (km/h), sea-level pressure (hPa), cloud cover (oktas, 0--8) and precipitation (mm). Sunshine duration, the variable closest to \citet{saunders1993}, is almost never recorded and is not used. After combining the stations, all six variables are missing on only 0--2\% of days.
+
+\paragraph{News sentiment.} The news pipeline was developed by Blake T.~Newell (notebook \texttt{03\_\allowbreak{}NLP\_\allowbreak{}Sentiment\_\allowbreak{}Analysis}). The headlines come from \texttt{XJCEO/Bloomberg\_Financial\_News} on Hugging Face \citep{bloombergnews}, an unofficial collection of 446,762 Bloomberg articles published from October 2006 to November 2013. We keep headlines that contain a market keyword (``stocks'', ``S\&P'', ``Fed'', ``earnings'', ``bonds'' and 19 others) as a whole word. Whole-word matching stops ``Fed'' matching ``Federation'' and ``Dow'' matching ``down''. That leaves 89,125 headlines after removing duplicates. Each headline is scored by FinBERT \citep{araci2019}, a BERT model \citep{devlin2019} fine-tuned on financial text, which gives the probability that it is positive, negative or neutral. The scoring runs with Hugging Face Transformers \citep{wolf2020} and PyTorch \citep{paszke2019}. Each article's timestamp is in UTC: the daily U.S. market wrap appears at 20:00~UTC in summer and 21:00~UTC in winter, just after the 16:00~ET close in both seasons. Coverage is dense only from June 2010, with a median of 83 to 128 headlines per prediction in 2010--2013, so the sentiment experiment uses its own splits (Table~\ref{tab:sent-splits}).
+
+\begin{table}[H]
+\centering
+\caption{Splits for the sentiment experiment. Both the price-only and the sentiment models are trained on this period only.}
+\label{tab:sent-splits}
+\begin{tabular}{lccl}
+\toprule
+Split & Dates & Trading days & Predictions with news \\
+\midrule
+Train & 1 June 2010 -- 2011 & 402 & 86\% \\
+Validation & 2012 & 250 & 100\% \\
+Test & 1 January -- 25 November 2013 & 228 & 100\% \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \paragraph{Samples.} The first months of 2005 are dropped to warm up the 200-day moving average. Each setup's modeling dataset has 5,314 trading days from 18 October 2005 to 2 December 2026, split by date as shown in Table~\ref{tab:splits}.
 
@@ -75,9 +120,10 @@ Figure~\ref{fig:raw} shows the raw series.
 \label{fig:raw}
 \end{figure}
 
-\section{Methodology}
+\section{Methods}
 
 \subsection{Timing setups}
+\label{sec:timing}
 
 A forecasting model can use only information available when it runs. Using the day's weather summary to predict that day's close-to-close return, as in a naive merge of daily files, would leak future information: the afternoon weather is not known in the morning, and the previous close has already happened. We therefore define two setups (Table~\ref{tab:setups}).
 
@@ -93,6 +139,7 @@ Model runs & 9:30~ET open of day $t$ & after the close of day $t-1$ \\
 Target & SPY log return, open$\to$close of $t$ & \textasciicircum GSPC log return, close$_{t-1}\to$close$_t$ \\
 Price features & SPY to close of $t-1$, plus overnight gap & \textasciicircum GSPC to close of $t-1$ \\
 Weather & 06:00--08:59~ET on day $t$ & whole calendar day $t-1$ \\
+News & published before 9:30~ET on day $t$ & published before the close of $t-1$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -110,6 +157,10 @@ Open-to-close is the main setup. The mood hypothesis concerns the weather trader
 \end{itemize}
 Hourly values are averaged over the setup's window, except precipitation, which is summed.
 
+\paragraph{Sentiment features.} Each article is assigned to the first prediction made after it was published, so news from weekends, holidays and overnight carries forward to the next trading day. In the close-to-close setup, the cutoff is 16:00~ET on $t-1$, or 13:00 on the six early-close days. The features are \texttt{s\_pos} and \texttt{s\_neg}, the mean FinBERT probability of positive and of negative over each prediction's articles. Their difference is the usual net-sentiment index, which the linear models can form themselves. The number of articles is not used as a feature, because it mostly reflects how completely the dataset was collected each month rather than how much news there was. Predictions with no articles have missing sentiment, which each model's imputer fills with the training median.
+
+These cutoffs are the key difference from a first version of the features, which averaged all headlines dated day $t$ and paired them with day $t$'s return. Many such headlines report the day's move (``Stocks Gain\ldots''), so that version leaks the target. Section~\ref{sec:sentiment} measures the size of the leak.
+
 \subsection{Models}
 
 \begin{itemize}
@@ -118,7 +169,17 @@ Hourly values are averaged over the setup's window, except precipitation, which 
   \item \textbf{Random Forest} \citep{breiman2001}: 300 trees, $\sqrt{p}$ features per split, depth $\in \{3, 5, 8\}$, minimum leaf size $\in \{20, 50\}$.
   \item \textbf{XGBoost} \citep{chen2016}: depth $\in \{2, 3\}$, $\{100, 300\}$ trees, learning rate $\in \{0.02, 0.05\}$, row and column subsampling of 0.8.
 \end{itemize}
-Each learned model is a scikit-learn pipeline whose median imputer and scaler are fit on training rows only at every refit. Classifiers are tuned by validation ROC-AUC, which does not depend on the 0.5 cut-off, and regressors by validation RMSE. Each feature set is tuned separately.
+Each learned model is a scikit-learn \citep{pedregosa2011} pipeline whose median imputer and scaler are fit on training rows only at every refit. Classifiers are tuned by validation ROC-AUC, which does not depend on the 0.5 cut-off, and regressors by validation RMSE. Each feature set is tuned separately.
+
+\paragraph{Why these models.} The models are chosen to cover the bias--variance tradeoff, from high bias to low bias:
+\begin{itemize}
+  \item \textbf{Linear models} are the high-bias, low-variance end. They can only find additive effects, but with thousands of noisy daily returns they are hard to overfit. Both use an L2 penalty: a smaller $C$ in logistic regression and a larger $\alpha$ in ridge shrink the coefficients toward zero, trading a little bias for lower variance. Features are standardized so the penalty treats them equally.
+  \item \textbf{Random Forest} lowers variance by averaging many deep, decorrelated trees (bootstrap samples and a random $\sqrt{p}$ feature subset at each split). Here it is regularized by the maximum depth and the minimum leaf size, so no leaf can fit fewer than 20 or 50 days.
+  \item \textbf{XGBoost} lowers bias instead. It adds shallow trees one at a time, each fit to the gradient of the loss (log-loss for direction, squared error for returns). It is regularized by the shallow depth, the learning rate (shrinkage), the number of trees, and row and column subsampling.
+\end{itemize}
+Weather and sentiment effects, if they exist, could be nonlinear (for example, only very cloudy days matter), which is why the tree ensembles are included beyond the linear baselines.
+
+\paragraph{Model optimization.} Logistic regression minimizes the penalized log-loss with L-BFGS, ridge regression has a closed-form solution, and XGBoost minimizes a second-order approximation of the loss at each boosting step. Hyperparameters are selected by grid search on a held-out validation period. We do not use shuffled $k$-fold cross-validation: with time series, it would train on the future and test on the past, and overstate skill.
 
 \subsection{Evaluation}
 
@@ -126,7 +187,7 @@ Each learned model is a scikit-learn pipeline whose median imputer and scaler ar
 
 \paragraph{Metrics.} More than half of all days are up days (54.1\% open-to-close and 55.0\% close-to-close on the test years), so plain accuracy and F1 reward predicting ``up'' every day. Direction is therefore scored mainly by \textbf{balanced accuracy} (0.5 for any constant prediction), the Matthews correlation coefficient (MCC) and ROC-AUC. Returns are scored by RMSE, MAE and \textbf{out-of-sample $R^2$} against the training-mean forecast, $R^2_{\text{oos}} = 1 - \sum (r_t - \hat r_t)^2 / \sum (r_t - \bar r_{\text{train}})^2$. Directional accuracy of the return forecasts is also reported.
 
-\paragraph{Uncertainty and tests.} Confidence intervals come from a moving-block bootstrap \citep{kunsch1989} with 20-day blocks, which preserves volatility clustering. Paired comparisons on the same days use McNemar's test \citep{mcnemar1947} for direction and the Diebold--Mariano test \citep{diebold1995} for squared return errors.
+\paragraph{Uncertainty and tests.} Confidence intervals come from a moving-block bootstrap \citep{kunsch1989} with 20-day blocks, which preserves volatility clustering. Paired comparisons on the same days use McNemar's test \citep{mcnemar1947} for direction and the Diebold--Mariano test \citep{diebold1995}, with the small-sample correction of \citet{harvey1997}, for squared return errors.
 
 \paragraph{Pre-specified success criterion.} The weather test was written down before any weather model was scored on the test years. Each setup and feature set has six comparisons (3 models $\times$ 2 tasks), so $p$-values are Holm-corrected \citep{holm1979}. Weather ``helps'' only if \emph{both} of the following hold:
 \begin{enumerate}
@@ -135,7 +196,7 @@ Each learned model is a scikit-learn pipeline whose median imputer and scaler ar
 \end{enumerate}
 The second condition matters because the price-only models have almost no skill. Beating them alone could just mean repairing a weak model.
 
-\section{Results}
+\section{Experiments and Results}
 
 \subsection{Price-only baselines}
 
@@ -206,29 +267,113 @@ There is also less to predict intraday. Most of the S\&P 500's average return co
   \item \textbf{Development years (2010--2022).} With weather, balanced accuracy changes by less than 0.01 for every model.
 \end{itemize}
 
+\subsection{Adding news sentiment}
+\label{sec:sentiment}
+
+The sentiment experiment uses the same models, tuning grids, tests and success criterion as the weather experiment, on the splits of Table~\ref{tab:sent-splits}. Hyperparameters are tuned on 2012, and 2013 is predicted once by models refit on June 2010 to December 2012. The test was written down in notebook \texttt{04\_\allowbreak{}Sentiment\_\allowbreak{}Features} before any sentiment model was scored: open-to-close is the primary setup, and $p$-values are Holm-corrected over the six comparisons in each setup.
+
+\paragraph{How big is the same-day leak?} Table~\ref{tab:sent-timing} shows the rank correlation between net sentiment (\texttt{s\_pos} $-$ \texttt{s\_neg}) and the return under three ways of matching news to days.
+\begin{itemize}
+  \item \textbf{Same calendar day:} the correlation is $+0.38$ close-to-close. That would be an extraordinary predictor of daily returns.
+  \item \textbf{Before the model runs:} the correlation disappears, to $-0.03$ close-to-close and $-0.00$ open-to-close.
+  \item \textbf{Previous day:} the previous day's average is also close to zero.
+\end{itemize}
+The same-day correlation therefore comes from headlines written after the move, not from news that predicts it. A model trained on same-day features would look far better in testing than it could ever do live.
+
+\begin{table}[H]
+\centering
+\caption{Rank (Spearman) correlation between net news sentiment and the return, 1 June 2010 to 25 November 2013, with 95\% block-bootstrap intervals.}
+\label{tab:sent-timing}
+\small
+\input{tables/sentiment_timing.tex}
+\end{table}
+
+\paragraph{Sentiment models vs.\ price-only models.} Table~\ref{tab:sent} and Figure~\ref{fig:sent} show the 12 paired comparisons on the 228 test days of 2013. \textbf{None meets the success criterion}, and no sentiment model beats ``always up'' or the training mean.
+
+\begin{table}[H]
+\centering
+\caption{Each model with news sentiment against the same algorithm without it, paired on the same 228 test days of 2013. BA is balanced accuracy. $\Delta > 0$ means sentiment helped. Holm $p$ is corrected within each setup.}
+\label{tab:sent}
+\small
+\resizebox{\linewidth}{!}{\input{tables/sentiment_comparison.tex}}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{sentiment_vs_price_only.png}
+\caption{Change from adding news sentiment, test year 2013, with 95\% paired block-bootstrap intervals. Top: balanced accuracy. Bottom: out-of-sample $R^2$.}
+\label{fig:sent}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Primary test (open-to-close): no effect.} Random Forest gains 1.7 points of balanced accuracy, but its interval is $[-2.4, +6.8]$ and its Holm $p$ is 1. XGBoost loses 1.3 points. Every change in $R^2_{\text{oos}}$ is within $\pm0.3$ points.
+  \item \textbf{Logistic regression cannot change.} Validation chose a penalty strong enough to shrink every coefficient to almost zero, so it predicts ``up'' every day with or without sentiment. This is the strongest form of the shrinkage described in Section~\ref{sec:discussion}.
+  \item \textbf{Close-to-close: slightly worse.} Sentiment lowers balanced accuracy for Random Forest ($-2.1$ points) and XGBoost ($-1.9$). Random Forest's ROC-AUC falls by 0.049, with interval $[-0.091,\allowbreak -0.008]$, the only interval that excludes zero, and it points the wrong way. Ridge regression gains 1.9 points of $R^2_{\text{oos}}$ (Holm $p = 0.65$), but that only moves it from $-2.0\%$ to $-0.1\%$, still no better than the training mean.
+  \item \textbf{2013 was a strong up year.} 60--62\% of days were up, against 53--55\% in the training and validation years. Models that predicted ``down'' on a quarter or more of days lost to ``always up'', in some cases significantly.
+  \item \textbf{Correlations by split.} Of 18 correlations between a sentiment feature and the return (3 features, 3 splits, 2 setups), one interval excludes zero, about what chance would give, and the signs change from split to split.
+\end{itemize}
+
 \section{Discussion}
+\label{sec:discussion}
 
 The weather effect reported in the literature is real in sign but tiny, a correlation of about 0.02. Our test period has 983 days, so the paired tests can detect differences of roughly 1--2 points of balanced accuracy. That is much larger than anything an effect of this size could produce. The right conclusion is therefore \emph{no usable predictive value at a daily horizon}, not proof that weather has no effect on investor mood.
 
-The price-only results matter just as much. Lagged returns, momentum, volatility and standard technical indicators do not beat ``always up'' or the training-mean return on the 2023--2026 test years. This agrees with the weak-form efficient-market view for a heavily traded index. Strategies that looked good in validation, such as the gap-continuation rule, failed out of sample. This shows why the chronological split, the once-only test set and the paired significance tests are necessary.
+The price-only results matter just as much. Lagged returns, momentum, volatility and standard technical indicators do not beat ``always up'' or the training-mean return on the 2023--2026 test years. This agrees with the weak-form efficient-market view \citep{fama1970} for a heavily traded index. Strategies that looked good in validation, such as the gap-continuation rule, failed out of sample. This shows why the chronological split, the once-only test set and the paired significance tests are necessary.
+
+The news-sentiment experiment reaches the same conclusion, and its clearest finding is about method. Paired with the same day's return, headline sentiment looks like a strong predictor (rank correlation $+0.38$). Restricted to news published before the model runs, it carries no measurable signal. The effect \citet{tetlock2007} reports is a few basis points per day, far below what 228 test days can detect: the intervals for the change in balanced accuracy span about $\pm5$ points. As with weather, the defensible conclusion is no usable predictive value at a daily horizon, not proof that news has no effect on prices.
+
+\paragraph{What worked and what did not.} The evaluation design worked: the timing cutoffs, the untouched test years and the paired tests caught two results that would otherwise have looked like successes, the gap-continuation rule and same-day news sentiment. The models did not work. No feature set, price, weather or news, gave any algorithm reliable skill over the naive baselines.
+
+\paragraph{Error analysis.} The errors show \emph{how} the models fail: they fall back on the base rate. The numbers below are for the main experiment's price-only models on 2023--2026; the sentiment models behave the same way.
+\begin{itemize}
+  \item \textbf{Direction.} The price-only classifiers predict ``up'' on 91--99\% of test days, so they catch almost every up day but only 2--9\% of down days. The exception is XGBoost in the close-to-close setup, which predicts ``up'' on 76\% of days and catches 24\% of down days. Its ROC-AUC is still 0.50, so the down days it picks are no better than random.
+  \item \textbf{Returns.} The regressors' forecasts vary very little: their standard deviation is 6--9\% of the actual returns' standard deviation. Every return model is close to a constant forecast.
+  \item \textbf{Regularization.} Validation chose the strongest ridge penalty in both setups ($\alpha = 1000$, the largest in the grid) and the two strongest logistic penalties ($C = 0.01$ open-to-close, $C = 0.001$ close-to-close). For returns, it chose the smallest XGBoost model (depth 2, 100 trees, learning rate 0.02). In bias--variance terms, when the features carry almost no signal, any extra flexibility only adds variance. The best the models can do is shrink toward the mean, which is what validation picked.
+  \item \textbf{Year-to-year variation.} On the development years (2010--2022), the best price-only classifier's balanced accuracy varies by about 3 points from year to year (standard deviation 0.032), several times its average edge of 1.2 points. A gain of a point or two in a single year is well within normal variation.
+\end{itemize}
 
 \paragraph{Limitations.}
 \begin{itemize}
   \item \textbf{One city, one index.} Many S\&P 500 trades are now placed by algorithms and by investors far from New York, which may dilute any local mood effect compared with the 1980s--1990s samples of earlier studies.
   \item \textbf{Weather proxies.} Airport stations stand in for Manhattan, and sunshine duration was unavailable.
-  \item \textbf{Statistical power.} Four test years are too few to detect a correlation of 0.02.
+  \item \textbf{Statistical power.} Four test years are too few to detect a correlation of 0.02, and the sentiment test has a single test year of 228 days.
+  \item \textbf{News data.} The headlines are an unofficial, unevenly collected archive that ends in 2013. It covers one outlet, includes many non-U.S. stories that pass the keyword filter, and its timestamps may be last-updated times. That is conservative for leakage, but it can delay when an article is counted.
+  \item \textbf{Headline-level sentiment.} FinBERT scores each headline on its own, without the article text or the company it concerns. The scores are averaged equally, so a minor story counts as much as a market-moving one.
   \item \textbf{Daily horizon only.} Effects at intraday or weekly horizons, or on smaller, more locally traded stocks, are not tested.
 \end{itemize}
 
-\paragraph{Future work.} The planned extension replaces weather with social-media sentiment: daily scores from financial forums and posts (Reddit, X) computed with a pretrained NLP model, evaluated with the same setups, models and pre-specified tests. Sentiment is more directly tied to trading decisions than weather and may carry a larger signal.
+\paragraph{Future work.}
+\begin{itemize}
+  \item \textbf{Recent news data.} The main limitation of the sentiment test is its short, old sample. A licensed news feed or social-media archive covering 2020--2026 would allow the same test on the main validation and test years, with four times the test days.
+  \item \textbf{Better text features.} Scoring the article text rather than the headline, keeping only U.S.\ market stories, and weighting articles by importance could make the sentiment signal stronger.
+  \item \textbf{Other horizons and targets.} Intraday returns right after a news release, or weekly returns, are where a news effect would be largest.
+\end{itemize}
 
 \section{Conclusion}
 
-Using a leakage-free design, chronological splits and pre-specified paired tests, we find that New York City weather does not improve daily S\&P 500 direction or return forecasts on 2023--2026 data. Price-only models also show no reliable skill over naive baselines. The direction of the cloud-cover effect matches earlier studies, but its size is far too small to exploit at a daily horizon.
+Using a leakage-free design, chronological splits and pre-specified paired tests, we find that New York City weather does not improve daily S\&P 500 direction or return forecasts on 2023--2026 data. Price-only models also show no reliable skill over naive baselines. The direction of the cloud-cover effect matches earlier studies, but its size is far too small to exploit at a daily horizon. Financial-news sentiment from FinBERT also fails to improve forecasts on 2013 once only news published before the model runs is used. Its apparent same-day correlation of $+0.38$ with returns is look-ahead leakage, which the timing cutoffs remove.
 
-\paragraph{Reproducibility.} All code, data and results are in the project repository. Notebooks \texttt{01\_\allowbreak{}Data\_\allowbreak{}Collection}, \texttt{02\_\allowbreak{}Baselines} and \texttt{03\_\allowbreak{}Weather\_\allowbreak{}Features} reproduce every number. The tables in this report are generated from \texttt{results/} by \texttt{report/make\_\allowbreak{}tables.py}.
+\section{Individual Contributions}
 
-\begin{thebibliography}{9}
+Each notebook names its author in its first cell. Table~\ref{tab:contrib} matches those names.
+
+\begin{table}[H]
+\centering
+\caption{Individual contributions.}
+\label{tab:contrib}
+\small
+\begin{tabular}{L{0.16\linewidth}L{0.48\linewidth}L{0.28\linewidth}}
+\toprule
+Member & Contributions & Code \\
+\midrule
+Francisco D.~E. & Project design; price and weather data collection; timing setups and feature engineering; naive baselines, price-only and weather models; evaluation protocol and statistical tests; publication-time sentiment features and the sentiment experiment; report writing, with Blake T.~Newell & \texttt{01\_\allowbreak{}Data\_\allowbreak{}Collection}, \texttt{02\_\allowbreak{}Baselines}, \texttt{03\_\allowbreak{}Weather\_\allowbreak{}Features}, \texttt{04\_\allowbreak{}Sentiment\_\allowbreak{}Features}; \texttt{src/}; \texttt{scripts/}; \texttt{report/} \\
+\addlinespace
+Blake T.~Newell & Development of the NLP pipeline: news data source, keyword filtering, FinBERT sentiment scoring of the headlines and the daily sentiment dataset, on which the sentiment features are built; report development, including the description of the sentiment data & \texttt{03\_\allowbreak{}NLP\_\allowbreak{}Sentiment\_\allowbreak{}Analysis} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{99}
 
 \bibitem[Breiman(2001)]{breiman2001}
 L.~Breiman. Random forests. \emph{Machine Learning}, 45(1):5--32, 2001.
@@ -257,6 +402,72 @@ E.~M. Saunders. Stock prices and Wall Street weather. \emph{The American Economi
 \bibitem[Wilder(1978)]{wilder1978}
 J.~W. Wilder. \emph{New Concepts in Technical Trading Systems}. Trend Research, 1978.
 
+\bibitem[Araci(2019)]{araci2019}
+D.~Araci. FinBERT: Financial sentiment analysis with pre-trained language models. arXiv:1908.10063, 2019. Pretrained model \texttt{ProsusAI/finbert}: \url{https://huggingface.co/ProsusAI/finbert}.
+
+\bibitem[Devlin et~al.(2019)]{devlin2019}
+J.~Devlin, M.-W. Chang, K.~Lee, and K.~Toutanova. BERT: Pre-training of deep bidirectional transformers for language understanding. In \emph{Proceedings of NAACL-HLT}, pages 4171--4186, 2019.
+
+\bibitem[Fama(1970)]{fama1970}
+E.~F. Fama. Efficient capital markets: A review of theory and empirical work. \emph{The Journal of Finance}, 25(2):383--417, 1970.
+
+\bibitem[Harris et~al.(2020)]{harris2020}
+C.~R. Harris et~al. Array programming with NumPy. \emph{Nature}, 585:357--362, 2020.
+
+\bibitem[Harvey et~al.(1997)]{harvey1997}
+D.~Harvey, S.~Leybourne, and P.~Newbold. Testing the equality of prediction mean squared errors. \emph{International Journal of Forecasting}, 13(2):281--291, 1997.
+
+\bibitem[Hunter(2007)]{hunter2007}
+J.~D. Hunter. Matplotlib: A 2D graphics environment. \emph{Computing in Science \& Engineering}, 9(3):90--95, 2007.
+
+\bibitem[McKinney(2010)]{mckinney2010}
+W.~McKinney. Data structures for statistical computing in Python. In \emph{Proceedings of the 9th Python in Science Conference}, pages 56--61, 2010.
+
+\bibitem[Meteostat()]{meteostat}
+Meteostat. Meteostat Python library and weather data (NOAA and national weather service observations). \url{https://dev.meteostat.net}.
+
+\bibitem[Paszke et~al.(2019)]{paszke2019}
+A.~Paszke et~al. PyTorch: An imperative style, high-performance deep learning library. In \emph{Advances in Neural Information Processing Systems 32}, pages 8024--8035, 2019.
+
+\bibitem[Pedregosa et~al.(2011)]{pedregosa2011}
+F.~Pedregosa et~al. Scikit-learn: Machine learning in Python. \emph{Journal of Machine Learning Research}, 12:2825--2830, 2011.
+
+\bibitem[Tetlock(2007)]{tetlock2007}
+P.~C. Tetlock. Giving content to investor sentiment: The role of media in the stock market. \emph{The Journal of Finance}, 62(3):1139--1168, 2007.
+
+\bibitem[Wolf et~al.(2020)]{wolf2020}
+T.~Wolf et~al. Transformers: State-of-the-art natural language processing. In \emph{Proceedings of EMNLP 2020: System Demonstrations}, pages 38--45, 2020.
+
+\bibitem[XJCEO()]{bloombergnews}
+XJCEO. Bloomberg\_Financial\_News (dataset of Bloomberg news articles, October 2006 to November 2013). Hugging Face, \url{https://huggingface.co/datasets/XJCEO/Bloomberg_Financial_News}.
+
+\bibitem[Aroussi()]{yfinance}
+R.~Aroussi. yfinance: Download market data from Yahoo! Finance's API. \url{https://github.com/ranaroussi/yfinance}.
+
 \end{thebibliography}
+
+\clearpage
+\section*{Appendix: How to Run the Code}
+\addcontentsline{toc}{section}{Appendix: How to Run the Code}
+
+The notebooks need Python 3.11 and the libraries in \texttt{requirements.txt}: NumPy \citep{harris2020}, pandas \citep{mckinney2010}, scikit-learn \citep{pedregosa2011}, XGBoost \citep{chen2016}, Matplotlib \citep{hunter2007}, seaborn, yfinance \citep{yfinance}, Meteostat \citep{meteostat} and Jupyter. On macOS, XGBoost also needs OpenMP (\texttt{brew install libomp}).
+\begin{enumerate}
+  \item Create an environment and install the libraries:
+\begin{verbatim}
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+\end{verbatim}
+  \item Run the notebooks in order with \emph{Run All}:
+  \begin{itemize}
+    \item \texttt{01\_\allowbreak{}Data\_\allowbreak{}Collection} downloads the prices and weather.
+    \item \texttt{02\_\allowbreak{}Baselines} and \texttt{03\_\allowbreak{}Weather\_\allowbreak{}Features} run the main experiments (about 20 minutes each).
+    \item \texttt{04\_\allowbreak{}Sentiment\_\allowbreak{}Features} runs the sentiment experiment.
+  \end{itemize}
+  Shared code (features, evaluation, models) is in \texttt{src/} and is imported by the notebooks.
+  \item The FinBERT scores are included in \texttt{data/raw/news\_\allowbreak{}sentiment.csv.gz}. Recomputing them needs PyTorch and Hugging Face Transformers (\texttt{requirements-nlp.txt}, in a separate environment) and \texttt{scripts/\allowbreak{}score\_\allowbreak{}news\_\allowbreak{}sentiment.py}. \texttt{03\_\allowbreak{}NLP\_\allowbreak{}Sentiment\_\allowbreak{}Analysis} shows the same scoring step interactively.
+  \item The tables in this report are generated from \texttt{results/} by \texttt{report/make\_\allowbreak{}tables.py}.
+\end{enumerate}
+
 
 \end{document}
