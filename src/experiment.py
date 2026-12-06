@@ -13,7 +13,7 @@ import pandas as pd
 from .evaluation import (block_bootstrap_ci, classification_metrics, diebold_mariano,
                          mcnemar_test, regression_metrics, score_by_year,
                          score_predictions, walk_forward)
-from .features import TARGET_RET, TARGET_UP, split
+from .features import SPLITS, TARGET_RET, TARGET_UP, split
 
 DEV_YEARS = range(2010, 2023)
 TEST_YEARS = range(2023, 2027)
@@ -22,13 +22,13 @@ REG_REFERENCE = 'Train mean'
 CLF_COLUMNS = ['accuracy', 'balanced_accuracy', 'mcc', 'roc_auc', 'f1_up', 'pct_pred_up']
 
 
-def tune(models: dict, data: pd.DataFrame, features: list, task: str):
+def tune(models: dict, data: pd.DataFrame, features: list, task: str, splits: dict = SPLITS):
     """Fit every grid setting on train, score on val.
 
     Classifiers are chosen by validation ROC-AUC (independent of the 0.5 cut-off),
     regressors by validation RMSE. Returns the full table and the chosen estimators.
     """
-    train, val = split(data, 'train'), split(data, 'val')
+    train, val = split(data, 'train', splits), split(data, 'val', splits)
     target = TARGET_UP if task == 'clf' else TARGET_RET
     rows, best = [], {}
     for name, (est, grid) in models.items():
@@ -111,11 +111,16 @@ def test_intervals(preds: dict, seed: int = 0):
 
 
 def run_experiment(data: pd.DataFrame, features: list, clf_models: dict, reg_models: dict,
-                   seed: int = 0) -> dict:
-    tuning_clf, best_clf, params_clf = tune(clf_models, data, features, 'clf')
-    tuning_reg, best_reg, params_reg = tune(reg_models, data, features, 'reg')
-    dev = run_walk_forward(best_clf, best_reg, data, features, DEV_YEARS)
-    test = run_walk_forward(best_clf, best_reg, data, features, TEST_YEARS)
+                   seed: int = 0, splits: dict = SPLITS, dev_years=DEV_YEARS,
+                   test_years=TEST_YEARS) -> dict:
+    """``splits``, ``dev_years`` and ``test_years`` default to the main protocol; the
+    sentiment test passes its own (SENTIMENT_SPLITS, 2012, 2013). Walk-forward trains on
+    every row of ``data`` before each test year, so ``data`` sets the first training day.
+    """
+    tuning_clf, best_clf, params_clf = tune(clf_models, data, features, 'clf', splits)
+    tuning_reg, best_reg, params_reg = tune(reg_models, data, features, 'reg', splits)
+    dev = run_walk_forward(best_clf, best_reg, data, features, dev_years)
+    test = run_walk_forward(best_clf, best_reg, data, features, test_years)
     dev_clf, dev_reg = summarize(dev)
     test_clf, test_reg = summarize(test)
     ci_clf, ci_reg, ba_ci = test_intervals(test, seed=seed)

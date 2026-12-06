@@ -54,6 +54,19 @@ CLIMATOLOGY_HALF_WINDOW = 15                      # days either side of each day
 
 MORNING_HOURS = (6, 7, 8)  # local hours; the 08:xx observation is in before the 9:30 open
 
+# News sentiment: FinBERT scores of financial headlines (scripts/score_news_sentiment.py).
+# The news only covers Oct 2006 - Nov 2013 and is dense only from June 2010, so the
+# sentiment test runs on its own period and splits instead of SPLITS.
+SENTIMENT_FEATURES = ['s_pos', 's_neg']  # mean FinBERT P(positive), P(negative) per window
+SENTIMENT_PERIOD = ('2010-06-01', '2013-11-25')
+SENTIMENT_SPLITS = {
+    'train': ('2010-06-01', '2011-12-31'),
+    'val': ('2012-01-01', '2012-12-31'),
+    'test': ('2013-01-01', '2013-11-25'),
+}
+# NYSE 13:00 early closes in the sentiment period (Christmas Eve 2010 was a full holiday)
+EARLY_CLOSES = ['2010-11-26', '2011-11-25', '2012-07-03', '2012-11-23', '2012-12-24', '2013-07-03']
+
 SETUPS = {
     'open_to_close': {
         'prices': 'spy_daily.csv',
@@ -204,6 +217,63 @@ def build_dataset(setup: str) -> pd.DataFrame:
     return data.dropna(subset=cfg['price_features'] + [TARGET_RET])
 
 
-def split(data: pd.DataFrame, name: str) -> pd.DataFrame:
-    start, end = SPLITS[name]
+def split(data: pd.DataFrame, name: str, splits: dict = SPLITS) -> pd.DataFrame:
+    start, end = splits[name]
     return data.loc[start:end]
+
+
+# ---------------------------------------------------------------------------
+# News sentiment
+# ---------------------------------------------------------------------------
+def load_news_sentiment() -> pd.DataFrame:
+    """Headline-level FinBERT scores with ``available``: when the article was public.
+
+    ``available`` is the article timestamp in New York time, but never earlier than the
+    start of the date in its URL.
+    """
+    s = pd.read_csv(RAW / 'news_sentiment.csv.gz', parse_dates=['published_utc'])
+    published = s['published_utc'].dt.tz_localize('UTC').dt.tz_convert(TZ)
+    url_start = pd.to_datetime(s['url_date']).dt.tz_localize(TZ)
+    s['available'] = published.where(published >= url_start, url_start)
+    return s.sort_values('available').reset_index(drop=True)
+
+
+def sentiment_cutoffs(trading_days: pd.DatetimeIndex, setup: str) -> pd.Series:
+    """The moment the model runs for each trading day t; only news before it is used.
+
+    open_to_close: 09:30 ET on t. close_to_close: the close of t-1 (16:00 ET, or 13:00
+    on early-close days), because the target starts at that close.
+    """
+    days = pd.DatetimeIndex(trading_days).sort_values()
+    if setup == 'open_to_close':
+        cut = pd.Series(days + pd.Timedelta(hours=9, minutes=30), index=days)
+    else:
+        close = pd.Series(pd.Timedelta(hours=16), index=days)
+        close[close.index.isin(pd.to_datetime(EARLY_CLOSES))] = pd.Timedelta(hours=13)
+        cut = pd.Series(days + close.to_numpy(), index=days).shift(1)
+    return cut.dt.tz_localize(TZ)
+
+
+def sentiment_features(news: pd.DataFrame, cutoffs: pd.Series) -> pd.DataFrame:
+    """Average sentiment of the news published since the previous cutoff.
+
+    Each article goes to the first trading day whose cutoff is strictly after it, so news
+    from weekends, holidays and overnight carries forward to the next prediction. Days
+    with no articles get NaN scores and ``s_count`` 0.
+    """
+    cut = cutoffs.dropna()
+    row = np.searchsorted(cut.to_numpy(), news['available'].to_numpy(), side='right')
+    keep = row < len(cut)  # published after the last cutoff: no row to use it
+    g = news.loc[keep, ['positive', 'negative']].groupby(cut.index[row[keep]])
+    out = pd.DataFrame({'s_pos': g['positive'].mean(), 's_neg': g['negative'].mean(),
+                        's_count': g.size()}).reindex(cutoffs.index)
+    out['s_count'] = out['s_count'].fillna(0).astype(int)
+    return out
+
+
+def build_sentiment_dataset(setup: str) -> pd.DataFrame:
+    """``build_dataset(setup)`` plus the sentiment columns, limited to SENTIMENT_PERIOD."""
+    data = build_dataset(setup)
+    days = load_prices(SETUPS[setup]['prices']).index
+    sent = sentiment_features(load_news_sentiment(), sentiment_cutoffs(days, setup))
+    return data.join(sent).loc[SENTIMENT_PERIOD[0]:SENTIMENT_PERIOD[1]]
