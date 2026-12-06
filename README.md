@@ -62,3 +62,7 @@ python3.11 -m venv .venv-nlp
 4. `04_Sentiment_Features.ipynb`: adds FinBERT news sentiment (mean P(positive) and P(negative) of the headlines published before each prediction) to the price-only models on 2010–2013, and measures how much the same-day pairing leaks. Results go to `results/sentiment_*.csv`.
 
 `03_NLP_Sentiment_Analysis.ipynb` (Blake T. Newell) is the original NLP pipeline: it downloads the news, filters it and scores it with FinBERT. Its daily files in `data/processed/` pair each day's headlines with that day's return, which leaks the target, so use notebook 04's features for modeling.
+
+## Acknowledgments
+
+Claude (Anthropic), an AI coding assistant used through Claude Code, helped develop the code and the report under the team's direction. The team reviewed the code, ran the notebooks and checked the results.
